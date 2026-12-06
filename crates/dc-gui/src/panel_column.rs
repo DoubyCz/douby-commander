@@ -60,8 +60,8 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
 }
 
 /// The bar of drives, after the user's own places (`places.toml`), which
-/// are bold in the accent; drives hidden there are left out (the drive
-/// menu of the header keeps them). More lines when they do not fit, as in
+/// are bold in the accent; drives hidden there, or mounted where an own
+/// place leads, are left out (the drive menu of the header keeps them). More lines when they do not fit, as in
 /// the original.
 struct DriveBar {
     widget: gtk::Box,
@@ -98,7 +98,12 @@ impl DriveBar {
             self.widget.remove(&child);
         }
         let mut own = Vec::new();
-        let hidden = |drive: &MountPoint| places.as_ref().is_ok_and(|places| places.hides_drive(&drive.path, &drive.display_name()));
+        // Hidden by the list, or standing in the bar as an own place already.
+        let own_dirs = places.as_ref().map(|places| places.own_dirs(&glib::home_dir(), |name| std::env::var_os(name)));
+        let hidden = |drive: &MountPoint| {
+            places.as_ref().is_ok_and(|places| places.hides_drive(&drive.path, &drive.display_name()))
+                || own_dirs.as_ref().is_ok_and(|dirs| dirs.contains(&drive.path))
+        };
         match places {
             Ok(places) => {
                 for place in &places.list {

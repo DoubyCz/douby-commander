@@ -140,6 +140,21 @@ impl Places {
         })
     }
 
+    /// Every local directory the places and their items lead to. A drive
+    /// mounted at one of them is left out of the bar: the own place stands
+    /// for it.
+    #[must_use]
+    pub fn own_dirs(&self, home: &Path, var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+        self.list
+            .iter()
+            .flat_map(|place| place.path.iter().map(String::as_str).chain(place.items.iter().map(|item| item.path.as_str())))
+            .filter_map(|text| match Target::parse(text, home, &var) {
+                Some(Target::Local(dir)) => Some(dir),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// `path` as the user's names show it, for the path line of a panel:
     /// the place or item leading the deepest into it in place of its
     /// directory (`Soubory PC1 > Disk D`), the rest as a path after it
@@ -303,6 +318,10 @@ path = "sftp://pc1/"
         )
         .unwrap();
         let named = |path: &str| places.named_path(Path::new(path), Path::new("/home/u"), |_| None);
+        let dirs = places.own_dirs(Path::new("/home/u"), |_| None);
+        let expected: Vec<PathBuf> =
+            ["/home/u", "/home/u", "/home/u/Dokumenty", "/mnt/pc1_home", "/mnt/pc1_d"].iter().map(PathBuf::from).collect();
+        assert_eq!(dirs, expected);
         assert_eq!(named("/home/u").as_deref(), Some("Místní soubory"));
         assert_eq!(named("/home/u/Projekty/x").as_deref(), Some("Místní soubory/Projekty/x"));
         assert_eq!(named("/home/u/Dokumenty").as_deref(), Some("Místní soubory > Dokumenty"));
