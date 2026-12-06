@@ -18,6 +18,8 @@
 //! [[place]]
 //! name = "PC1"
 //! path = "sftp://pc1/home/jirka"
+//! # Said when it cannot be opened, for its items too.
+//! unavailable = "PC1 is probably off: wake it up with the space bar."
 //! ```
 //!
 //! A place leads to a directory (`~` and `$VAR` replaced) or to a URI of
@@ -61,6 +63,11 @@ pub struct Place {
     /// Icon name of the icon theme instead of the default one.
     #[serde(default)]
     pub icon: Option<String>,
+    /// The user's own words when it cannot be opened (the computer
+    /// behind it off, ...), shown above the reason; also for its items
+    /// without their own.
+    #[serde(default)]
+    pub unavailable: Option<String>,
     /// The menu under the arrow of the button.
     #[serde(default, rename = "item")]
     pub items: Vec<Item>,
@@ -74,6 +81,18 @@ pub struct Item {
     pub path: String,
     #[serde(default)]
     pub icon: Option<String>,
+    /// As [`Place::unavailable`], in place of the place's own.
+    #[serde(default)]
+    pub unavailable: Option<String>,
+}
+
+impl Place {
+    /// What to say when `item` cannot be opened: its own words, else the
+    /// place's.
+    #[must_use]
+    pub fn unavailable_of<'a>(&'a self, item: &'a Item) -> Option<&'a str> {
+        item.unavailable.as_deref().or(self.unavailable.as_deref())
+    }
 }
 
 /// Where a place or an item leads.
@@ -331,6 +350,32 @@ path = "sftp://pc1/"
         assert_eq!(named("/mnt/pc1_home").as_deref(), Some("Soubory PC1"));
         assert_eq!(named("/mnt"), None);
         assert_eq!(named("/usr/lib"), None);
+    }
+
+    #[test]
+    fn items_say_the_place_s_words_unless_their_own() {
+        let places = Places::parse(
+            r#"
+[[place]]
+name = "PC1"
+path = "/mnt/pc1"
+unavailable = "PC1 je vypnutý."
+
+[[place.item]]
+name = "A"
+path = "/mnt/pc1/a"
+
+[[place.item]]
+name = "B"
+path = "/mnt/b"
+unavailable = "B chybí."
+"#,
+        )
+        .unwrap();
+        let place = &places.list[0];
+        assert_eq!(place.unavailable.as_deref(), Some("PC1 je vypnutý."));
+        assert_eq!(place.unavailable_of(&place.items[0]), Some("PC1 je vypnutý."));
+        assert_eq!(place.unavailable_of(&place.items[1]), Some("B chybí."));
     }
 
     #[test]

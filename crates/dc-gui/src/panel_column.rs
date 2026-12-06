@@ -157,8 +157,9 @@ fn own_place_button(commander: &Rc<Commander>, side: usize, place: &Place) -> (g
     let target = place.path.as_deref().and_then(config_target);
     let content = place_content(&place.name, place.icon.as_deref(), target.as_ref());
     let mut paths: Vec<PathBuf> = local_path(target.as_ref()).into_iter().collect();
+    let unavailable: Option<Rc<str>> = place.unavailable.as_deref().map(Rc::from);
     let widget: gtk::Widget = if place.items.is_empty() {
-        target_button(commander, side, &content, target).upcast()
+        target_button(commander, side, &content, target.map(|target| Link { target, unavailable })).upcast()
     } else {
         let menu = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let popover = gtk::Popover::builder().child(&menu).build();
@@ -166,23 +167,25 @@ fn own_place_button(commander: &Rc<Commander>, side: usize, place: &Place) -> (g
             let target = config_target(&item.path);
             paths.extend(local_path(target.as_ref()));
             let content = place_content(&item.name, item.icon.as_deref(), target.as_ref());
-            let button = target_button(commander, side, &content, target);
+            let unavailable = place.unavailable_of(item).map(Rc::from);
+            let button = target_button(commander, side, &content, target.map(|target| Link { target, unavailable }));
             button.add_css_class("dc-own-place");
             close_on_click(&button, &popover);
             menu.append(&button);
         }
         if let Some(target) = target {
+            let link = Link { target, unavailable };
             let button = adw::SplitButton::builder()
                 .child(&content)
                 .popover(&popover)
                 .focusable(false)
                 .focus_on_click(false)
-                .tooltip_text(target_tooltip(&target))
+                .tooltip_text(target_tooltip(&link.target))
                 .build();
             let commander = Rc::downgrade(commander);
             button.connect_clicked(move |_| {
                 if let Some(commander) = commander.upgrade() {
-                    open_target(&commander, side, target.clone());
+                    open_link(&commander, side, &link);
                 }
             });
             button.upcast()
@@ -233,17 +236,24 @@ fn target_tooltip(target: &Target) -> String {
     }
 }
 
-/// A flat button leading to `target`; insensitive without one.
-fn target_button(commander: &Rc<Commander>, side: usize, content: &gtk::Box, target: Option<Target>) -> gtk::Button {
+/// Where an own place or item leads, and the user's words for when it
+/// cannot be opened.
+struct Link {
+    target: Target,
+    unavailable: Option<Rc<str>>,
+}
+
+/// A flat button leading to `link`; insensitive without one.
+fn target_button(commander: &Rc<Commander>, side: usize, content: &gtk::Box, link: Option<Link>) -> gtk::Button {
     let button = gtk::Button::builder().child(content).focusable(false).focus_on_click(false).build();
     button.add_css_class("flat");
-    match target {
-        Some(target) => {
-            button.set_tooltip_text(Some(&target_tooltip(&target)));
+    match link {
+        Some(link) => {
+            button.set_tooltip_text(Some(&target_tooltip(&link.target)));
             let commander = Rc::downgrade(commander);
             button.connect_clicked(move |_| {
                 if let Some(commander) = commander.upgrade() {
-                    open_target(&commander, side, target.clone());
+                    open_link(&commander, side, &link);
                 }
             });
         }
@@ -261,13 +271,15 @@ fn close_on_click(button: &gtk::Button, popover: &gtk::Popover) {
     });
 }
 
-/// Shows `target` in the panel of `side`; a URI is mounted first (GIO and
-/// gvfs, asking for a password in a window when needed) and shown through
-/// the local path gvfs gives it.
-fn open_target(commander: &Rc<Commander>, side: usize, target: Target) {
-    let uri = match target {
-        Target::Local(path) => return show_in_panel(commander, side, path),
-        Target::Uri(uri) => uri,
+/// Shows where `link` leads in the panel of `side`; a URI is mounted first
+/// (GIO and gvfs, asking for a password in a window when needed) and shown
+/// through the local path gvfs gives it. When it cannot be opened, the
+/// user's own words of the link come first, the system's reason below.
+fn open_link(commander: &Rc<Commander>, side: usize, link: &Link) {
+    let unavailable = link.unavailable.clone();
+    let uri = match &link.target {
+        Target::Local(path) => return show_link_dir(commander, side, path.clone(), unavailable.as_deref()),
+        Target::Uri(uri) => uri.clone(),
     };
     let window = commander.panels()[side].window();
     let file = gio::File::for_uri(&uri);
@@ -279,13 +291,30 @@ fn open_target(commander: &Rc<Commander>, side: usize, target: Target) {
         let detail = match result {
             Err(error) if !error.matches(gio::IOErrorEnum::AlreadyMounted) => error.message().to_owned(),
             _ => match (commander.upgrade(), mounted.path()) {
-                (Some(commander), Some(path)) => return show_in_panel(&commander, side, path),
+                (Some(commander), Some(path)) => return show_link_dir(&commander, side, path, unavailable.as_deref()),
                 (None, _) => return,
                 (Some(_), None) => no_path,
             },
         };
-        dialogs::show_error(window.as_ref(), &message, &detail);
+        match unavailable {
+            Some(words) => dialogs::show_error(window.as_ref(), &words, &format!("{message}\n{detail}")),
+            None => dialogs::show_error(window.as_ref(), &message, &detail),
+        }
     });
+}
+
+/// `path` of an own link in the panel of `side`; when it cannot be listed,
+/// the user's words (if any) above the error.
+fn show_link_dir(commander: &Rc<Commander>, side: usize, path: PathBuf, unavailable: Option<&str>) {
+    commander.set_active(side);
+    let panel = &commander.panels()[side];
+    if let Err(err) = panel.try_change_dir(path, None) {
+        match unavailable {
+            Some(words) => dialogs::show_error(panel.window().as_ref(), words, &format!("{err}\n{}", err.reason())),
+            None => panel.show_error(&err),
+        }
+    }
+    panel.focus();
 }
 
 /// `places.toml` cannot be used: a warning in the bar, the reason in its

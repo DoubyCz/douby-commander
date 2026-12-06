@@ -1043,18 +1043,24 @@ impl PanelView {
     /// Shows `path` with the cursor on `focus`, when it is there. `false`
     /// when it cannot be listed (the error is shown, the panel stays).
     pub fn change_dir_focusing(&self, path: PathBuf, focus: Option<&OsStr>) -> bool {
-        let left = self.leaving();
-        let result = self.panel.borrow_mut().load(&*self.source, path, focus);
-        match result {
-            Ok(()) => {
-                self.arrived(left);
-                true
-            }
+        match self.try_change_dir(path, focus) {
+            Ok(()) => true,
             Err(err) => {
                 self.show_error(&err);
                 false
             }
         }
+    }
+
+    /// Shows `path` with the cursor on `focus`; the error, when it cannot
+    /// be listed, is for the caller to show (the panel stays).
+    pub fn try_change_dir(&self, path: PathBuf, focus: Option<&OsStr>) -> dc_vfs::Result<()> {
+        let left = self.leaving();
+        let result = self.panel.borrow_mut().load(&*self.source, path, focus);
+        if result.is_ok() {
+            self.arrived(left);
+        }
+        result
     }
 
     /// The scrolling of the current view: vertical in details, horizontal
