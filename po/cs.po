@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-06 13:35+0100\n"
+"POT-Creation-Date: 2026-12-06 15:50+0100\n"
 "PO-Revision-Date: 2026-10-19 18:45+0200\n"
 "Last-Translator: Jiří Doubravský <douby@douby.cz>\n"
 "Language-Team: Czech\n"
@@ -554,7 +554,7 @@ msgctxt "weekday short"
 msgid "Sat"
 msgstr "so"
 
-#: crates/dc-core/src/places.rs:119
+#: crates/dc-core/src/places.rs:139
 #, rust-format
 msgid "Own places in {path} cannot be used"
 msgstr "Vlastní umístění v {path} nejde použít"
@@ -598,7 +598,7 @@ msgstr "Vydavatel"
 
 #: crates/dc-core/src/preview/tools.rs:174
 #: crates/dc-gui/src/find_files/results.rs:105
-#: crates/dc-gui/src/multi_rename.rs:338 crates/dc-gui/src/panel_view.rs:40
+#: crates/dc-gui/src/multi_rename.rs:338 crates/dc-gui/src/panel_view.rs:41
 msgid "Date"
 msgstr "Datum"
 
@@ -800,7 +800,7 @@ msgid "Wrong password, try again."
 msgstr "Špatné heslo, zkuste to znovu."
 
 #: crates/dc-gui/src/addons.rs:427 crates/dc-gui/src/find_files/mod.rs:130
-#: crates/dc-gui/src/multi_rename.rs:271
+#: crates/dc-gui/src/multi_rename.rs:271 crates/dc-gui/src/opener.rs:84
 #: crates/dc-gui/src/properties/mod.rs:207
 msgctxt "button"
 msgid "_Close"
@@ -875,12 +875,12 @@ msgid "This does not work in a list of items found by a search."
 msgstr "V seznamu položek nalezených hledáním tohle nejde."
 
 #: crates/dc-gui/src/commander.rs:568 crates/dc-gui/src/multi_rename.rs:555
-#: crates/dc-gui/src/panel_view.rs:517
+#: crates/dc-gui/src/panel_view.rs:521
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr "Neplatný název souboru: {name}"
 
-#: crates/dc-gui/src/commander.rs:685 crates/dc-gui/src/panel_view.rs:695
+#: crates/dc-gui/src/commander.rs:685 crates/dc-gui/src/panel_view.rs:699
 #, rust-format
 msgid "{path} is not a directory."
 msgstr "{path} není složka."
@@ -1245,7 +1245,7 @@ msgstr "Změněno"
 
 #: crates/dc-gui/src/find_files/advanced.rs:131
 #: crates/dc-gui/src/find_files/results.rs:104
-#: crates/dc-gui/src/panel_view.rs:39
+#: crates/dc-gui/src/panel_view.rs:40
 msgid "Size"
 msgstr "Velikost"
 
@@ -1364,7 +1364,7 @@ msgstr "Skupina"
 
 #: crates/dc-gui/src/find_files/results.rs:102
 #: crates/dc-gui/src/multi_rename.rs:298 crates/dc-gui/src/multi_rename.rs:309
-#: crates/dc-gui/src/panel_view.rs:37
+#: crates/dc-gui/src/panel_view.rs:38
 msgid "Name"
 msgstr "Název"
 
@@ -1636,11 +1636,11 @@ msgstr "Ukončit"
 msgid "Earlier texts"
 msgstr "Dřívější texty"
 
-#: crates/dc-gui/src/main.rs:104
+#: crates/dc-gui/src/main.rs:105
 msgid "[PATH] | [LEFT RIGHT]"
 msgstr "[CESTA] | [LEVÁ PRAVÁ]"
 
-#: crates/dc-gui/src/main.rs:106
+#: crates/dc-gui/src/main.rs:107
 msgid ""
 "A path alone is shown in the active panel (the left one at start), two paths "
 "in the left and the right panel."
@@ -1648,23 +1648,23 @@ msgstr ""
 "Samotná cesta se ukáže v aktivním panelu (při startu levém), dvě cesty v "
 "levém a pravém panelu."
 
-#: crates/dc-gui/src/main.rs:108
+#: crates/dc-gui/src/main.rs:109
 msgid "PATH"
 msgstr "CESTA"
 
-#: crates/dc-gui/src/main.rs:110
+#: crates/dc-gui/src/main.rs:111
 msgid "Path for the left panel"
 msgstr "Cesta levého panelu"
 
-#: crates/dc-gui/src/main.rs:111
+#: crates/dc-gui/src/main.rs:112
 msgid "Path for the right panel"
 msgstr "Cesta pravého panelu"
 
-#: crates/dc-gui/src/main.rs:112
+#: crates/dc-gui/src/main.rs:113
 msgid "Active panel: L (left) or R (right)"
 msgstr "Aktivní panel: L (levý) nebo R (pravý)"
 
-#: crates/dc-gui/src/main.rs:127
+#: crates/dc-gui/src/main.rs:128
 #, rust-format
 msgid "Not a local path: {path}"
 msgstr "Není místní cesta: {path}"
@@ -2454,6 +2454,42 @@ msgstr "Skladba {number} z {count}"
 msgid "Track {number}"
 msgstr "Skladba {number}"
 
+#: crates/dc-gui/src/opener.rs:82
+msgctxt "button"
+msgid "_Try Again"
+msgstr "_Zkusit znovu"
+
+#: crates/dc-gui/src/opener.rs:149 crates/dc-gui/src/opener.rs:206
+#, rust-format
+msgid "Cannot open {place}"
+msgstr "Nelze otevřít {place}"
+
+#: crates/dc-gui/src/opener.rs:150
+msgid "The system gives it no local path; it needs gvfs and its gvfsd-fuse."
+msgstr "Systém pro něj nedává místní cestu; je potřeba gvfs a jeho gvfsd-fuse."
+
+#: crates/dc-gui/src/opener.rs:216
+#, rust-format
+msgid "{path} did not answer in time."
+msgstr "Složka {path} neodpověděla včas."
+
+#: crates/dc-gui/src/opener.rs:218
+msgid "The location is not available at the moment."
+msgstr "Umístění není v této chvíli dostupné."
+
+#: crates/dc-gui/src/opener.rs:271
+msgid "Still trying, the location seems to be inactive…"
+msgstr "Stále to zkouším, umístění je zřejmě neaktivní…"
+
+#: crates/dc-gui/src/opener.rs:273
+msgid "It is taking longer than usual…"
+msgstr "Trvá to déle než obvykle…"
+
+#: crates/dc-gui/src/opener.rs:275
+#, rust-format
+msgid "Opening {path}…"
+msgstr "Otevírám {path}…"
+
 #: crates/dc-gui/src/operations.rs:226
 #, rust-format
 msgctxt "operations row"
@@ -2470,93 +2506,84 @@ msgstr ""
 "{queue} ({count})\n"
 "{operation} - {percent}"
 
-#: crates/dc-gui/src/panel_column.rs:54
+#: crates/dc-gui/src/panel_column.rs:60
 msgid "Search result"
 msgstr "Výsledky hledání"
 
-#: crates/dc-gui/src/panel_column.rs:267
-#, rust-format
-msgid "Cannot open {place}"
-msgstr "Nelze otevřít {place}"
-
-#: crates/dc-gui/src/panel_column.rs:268
-msgid "The system gives it no local path; it needs gvfs and its gvfsd-fuse."
-msgstr "Systém pro něj nedává místní cestu; je potřeba gvfs a jeho gvfsd-fuse."
-
-#: crates/dc-gui/src/panel_column.rs:309
+#: crates/dc-gui/src/panel_column.rs:293
 #, rust-format
 msgctxt "drive tooltip"
 msgid "{path} ({type})"
 msgstr "{path} ({type})"
 
-#: crates/dc-gui/src/panel_column.rs:350
+#: crates/dc-gui/src/panel_column.rs:327
 #, rust-format
 msgid "{free} free"
 msgstr "volné místo: {free}"
 
-#: crates/dc-gui/src/panel_column.rs:352
+#: crates/dc-gui/src/panel_column.rs:329
 #, rust-format
 msgid "{free} of {total} free"
 msgstr "volné místo: {free}, celková kapacita: {total}"
 
-#: crates/dc-gui/src/panel_column.rs:382
+#: crates/dc-gui/src/panel_column.rs:359
 msgid "Open drive list"
 msgstr "Otevřít seznam disků"
 
-#: crates/dc-gui/src/panel_column.rs:392
+#: crates/dc-gui/src/panel_column.rs:369
 msgid "Show current directory of the right panel in the left panel"
 msgstr "Zobrazit v levém panelu složku z pravého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:394
+#: crates/dc-gui/src/panel_column.rs:371
 msgid "Show current directory of the left panel in the right panel"
 msgstr "Zobrazit v pravém panelu složku z levého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:397
+#: crates/dc-gui/src/panel_column.rs:374
 msgid "Directory Hotlist"
 msgstr "Oblíbené složky"
 
-#: crates/dc-gui/src/panel_column.rs:398
+#: crates/dc-gui/src/panel_column.rs:375
 msgid "Go to root directory"
 msgstr "Přejít do kořenové složky"
 
-#: crates/dc-gui/src/panel_column.rs:399
+#: crates/dc-gui/src/panel_column.rs:376
 msgid "Go to parent directory"
 msgstr "Přejít do nadřazené složky"
 
-#: crates/dc-gui/src/panel_column.rs:400
+#: crates/dc-gui/src/panel_column.rs:377
 msgid "Go to home directory"
 msgstr "Přejít do domovské složky"
 
-#: crates/dc-gui/src/panel_column.rs:417 crates/dc-gui/src/toolbar.rs:79
+#: crates/dc-gui/src/panel_column.rs:394 crates/dc-gui/src/toolbar.rs:79
 #, rust-format
 msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"
 msgstr "{hint} - {reason}"
 
-#: crates/dc-gui/src/panel_view.rs:38
+#: crates/dc-gui/src/panel_view.rs:39
 msgid "Ext"
 msgstr "Přípona"
 
-#: crates/dc-gui/src/panel_view.rs:41
+#: crates/dc-gui/src/panel_view.rs:42
 msgid "Attr"
 msgstr "Atr."
 
-#: crates/dc-gui/src/panel_view.rs:530
+#: crates/dc-gui/src/panel_view.rs:534
 #, rust-format
 msgid "{name} already exists."
 msgstr "{name} už existuje."
 
-#: crates/dc-gui/src/panel_view.rs:536 crates/dc-ops/src/transfer.rs:850
+#: crates/dc-gui/src/panel_view.rs:540 crates/dc-ops/src/transfer.rs:850
 #, rust-format
 msgid "Cannot rename file {from} to {to}"
 msgstr "Nelze přejmenovat soubor {from} na {to}"
 
-#: crates/dc-gui/src/panel_view.rs:681
+#: crates/dc-gui/src/panel_view.rs:685
 #, rust-format
 msgid "Create ({count}) and go"
 msgstr "Vytvořit ({count}) a přejít"
 
-#: crates/dc-gui/src/panel_view.rs:684
+#: crates/dc-gui/src/panel_view.rs:688
 #, rust-format
 msgid "{count} directory will be created"
 msgid_plural "{count} directories will be created"
@@ -2565,44 +2592,44 @@ msgstr[1] "Vytvoří se {count} složky"
 msgstr[2] "Vytvoří se {count} složek"
 
 #. TRANSLATORS: Pango markup, <s> is struck through; keep the tags.
-#: crates/dc-gui/src/panel_view.rs:691
+#: crates/dc-gui/src/panel_view.rs:695
 #, rust-format
 msgid "<s>Create</s> ({count}) and go"
 msgstr "<s>Vytvořit</s> ({count}) a přejít"
 
-#: crates/dc-gui/src/panel_view.rs:696 crates/dc-gui/src/panel_view.rs:699
+#: crates/dc-gui/src/panel_view.rs:700 crates/dc-gui/src/panel_view.rs:703
 msgid "Go"
 msgstr "Přejít"
 
-#: crates/dc-gui/src/panel_view.rs:1160
+#: crates/dc-gui/src/panel_view.rs:1170
 msgid "To browse an archive inside an archive, copy it out first."
 msgstr "Archiv uvnitř archivu lze procházet až po zkopírování ven."
 
-#: crates/dc-gui/src/panel_view.rs:1164
+#: crates/dc-gui/src/panel_view.rs:1174
 msgid "Reading the archive…"
 msgstr "Načítám archiv…"
 
-#: crates/dc-gui/src/panel_view.rs:1709
+#: crates/dc-gui/src/panel_view.rs:1754
 #, rust-format
 msgid "Search result: {path}"
 msgstr "Výsledky hledání: {path}"
 
-#: crates/dc-gui/src/panel_view.rs:1813
+#: crates/dc-gui/src/panel_view.rs:1845
 #, rust-format
 msgid "(SEARCH: {text})"
 msgstr "(HLEDÁNÍ: {text})"
 
-#: crates/dc-gui/src/panel_view.rs:1854
+#: crates/dc-gui/src/panel_view.rs:1886
 #, rust-format
 msgid "Cannot open {path}"
 msgstr "Nelze otevřít {path}"
 
-#: crates/dc-gui/src/panel_view.rs:1986
+#: crates/dc-gui/src/panel_view.rs:2018
 #, rust-format
 msgid "You may not create directories in {path}."
 msgstr "Ve složce {path} nemáte právo vytvářet složky."
 
-#: crates/dc-gui/src/panel_view.rs:1992
+#: crates/dc-gui/src/panel_view.rs:2024
 msgid "Archives can only be browsed so far."
 msgstr "Archivy zatím jde jen procházet."
 

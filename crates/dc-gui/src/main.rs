@@ -15,6 +15,7 @@ mod launch;
 mod menu;
 mod multi_rename;
 mod music_view;
+mod opener;
 mod operations;
 mod own_places;
 mod panel_column;

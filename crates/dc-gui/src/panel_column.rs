@@ -11,7 +11,7 @@
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 
 use dc_core::command::Command;
 use dc_core::format;
@@ -19,10 +19,11 @@ use dc_i18n::{fill, gettext};
 use dc_core::places::{Place, Places, PlacesError, Target};
 use dc_vfs::mounts::{self, DriveKind, MountPoint};
 use gtk::prelude::*;
-use gtk::{gio, glib};
+use gtk::glib;
 
 use crate::commander::Commander;
 use crate::dialogs;
+use crate::opener::{Link, Opener};
 use crate::own_places::OwnPlaces;
 use crate::texts;
 use crate::wrap_layout::WrapLayout;
@@ -32,13 +33,14 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
     let panel = Rc::clone(&commander.panels()[side]);
     let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-    let drive_bar = DriveBar::new(commander, side, drives);
-    let header = header(commander, side, drives);
+    let (opener, files) = Opener::new(commander, side, panel.widget());
+    let drive_bar = DriveBar::new(&opener, drives);
+    let header = header(commander, side, &opener, drives);
     let (tabs, tab_label) = tabs();
     column.append(&drive_bar.widget);
     column.append(&header.row);
     column.append(&tabs);
-    column.append(panel.widget());
+    column.append(&files);
 
     let (weak, named) = (Rc::downgrade(&drive_bar), Rc::downgrade(&panel));
     places.connect_changed(move |places| {
@@ -51,6 +53,7 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
     });
     let view = Rc::downgrade(&panel);
     panel.connect_path_changed(move |path| {
+        opener.panel_moved(path);
         drive_bar.highlight(path);
         header.show_free_space(path);
         let found = view.upgrade().is_some_and(|view| view.is_found());
@@ -65,8 +68,7 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
 /// the original.
 struct DriveBar {
     widget: gtk::Box,
-    commander: Weak<Commander>,
-    side: usize,
+    opener: Rc<Opener>,
     drives: Vec<MountPoint>,
     /// The own places with every local directory they lead to (items too).
     own: RefCell<Vec<(Vec<PathBuf>, gtk::Widget)>>,
@@ -76,13 +78,12 @@ struct DriveBar {
 }
 
 impl DriveBar {
-    fn new(commander: &Rc<Commander>, side: usize, drives: &[MountPoint]) -> Rc<Self> {
+    fn new(opener: &Rc<Opener>, drives: &[MountPoint]) -> Rc<Self> {
         let widget = WrapLayout::new_box();
         widget.add_css_class("dc-bar");
         Rc::new(Self {
             widget,
-            commander: Rc::downgrade(commander),
-            side,
+            opener: Rc::clone(opener),
             drives: drives.to_vec(),
             own: RefCell::default(),
             drive_buttons: RefCell::default(),
@@ -93,7 +94,6 @@ impl DriveBar {
     /// The own places, then the drives; a broken file as a warning button
     /// in front of the drives.
     fn fill(&self, places: &Result<Places, PlacesError>) {
-        let Some(commander) = self.commander.upgrade() else { return };
         while let Some(child) = self.widget.first_child() {
             self.widget.remove(&child);
         }
@@ -107,7 +107,7 @@ impl DriveBar {
         match places {
             Ok(places) => {
                 for place in &places.list {
-                    let (button, paths) = own_place_button(&commander, self.side, place);
+                    let (button, paths) = own_place_button(&self.opener, place);
                     self.widget.append(&button);
                     own.push((paths, button));
                 }
@@ -116,7 +116,7 @@ impl DriveBar {
         }
         let mut drive_buttons = Vec::new();
         for drive in self.drives.iter().filter(|drive| !hidden(drive)) {
-            let button = drive_button(&commander, self.side, drive, true);
+            let button = drive_button(&self.opener, drive, true);
             self.widget.append(&button);
             drive_buttons.push((drive.path.clone(), button.upcast()));
         }
@@ -153,13 +153,13 @@ fn set_current(button: &gtk::Widget, current: bool) {
 
 /// The button of an own place: a click leads to its path, the arrow opens
 /// its items. Also every local directory it leads to.
-fn own_place_button(commander: &Rc<Commander>, side: usize, place: &Place) -> (gtk::Widget, Vec<PathBuf>) {
+fn own_place_button(opener: &Rc<Opener>, place: &Place) -> (gtk::Widget, Vec<PathBuf>) {
     let target = place.path.as_deref().and_then(config_target);
     let content = place_content(&place.name, place.icon.as_deref(), target.as_ref());
     let mut paths: Vec<PathBuf> = local_path(target.as_ref()).into_iter().collect();
     let unavailable: Option<Rc<str>> = place.unavailable.as_deref().map(Rc::from);
     let widget: gtk::Widget = if place.items.is_empty() {
-        target_button(commander, side, &content, target.map(|target| Link { target, unavailable })).upcast()
+        target_button(opener, &content, target.map(|target| Link { target, unavailable })).upcast()
     } else {
         let menu = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let popover = gtk::Popover::builder().child(&menu).build();
@@ -168,7 +168,7 @@ fn own_place_button(commander: &Rc<Commander>, side: usize, place: &Place) -> (g
             paths.extend(local_path(target.as_ref()));
             let content = place_content(&item.name, item.icon.as_deref(), target.as_ref());
             let unavailable = place.unavailable_of(item).map(Rc::from);
-            let button = target_button(commander, side, &content, target.map(|target| Link { target, unavailable }));
+            let button = target_button(opener, &content, target.map(|target| Link { target, unavailable }));
             button.add_css_class("dc-own-place");
             close_on_click(&button, &popover);
             menu.append(&button);
@@ -182,10 +182,10 @@ fn own_place_button(commander: &Rc<Commander>, side: usize, place: &Place) -> (g
                 .focus_on_click(false)
                 .tooltip_text(target_tooltip(&link.target))
                 .build();
-            let commander = Rc::downgrade(commander);
+            let opener = Rc::downgrade(opener);
             button.connect_clicked(move |_| {
-                if let Some(commander) = commander.upgrade() {
-                    open_link(&commander, side, &link);
+                if let Some(opener) = opener.upgrade() {
+                    opener.open_link(&link);
                 }
             });
             button.upcast()
@@ -236,24 +236,17 @@ fn target_tooltip(target: &Target) -> String {
     }
 }
 
-/// Where an own place or item leads, and the user's words for when it
-/// cannot be opened.
-struct Link {
-    target: Target,
-    unavailable: Option<Rc<str>>,
-}
-
 /// A flat button leading to `link`; insensitive without one.
-fn target_button(commander: &Rc<Commander>, side: usize, content: &gtk::Box, link: Option<Link>) -> gtk::Button {
+fn target_button(opener: &Rc<Opener>, content: &gtk::Box, link: Option<Link>) -> gtk::Button {
     let button = gtk::Button::builder().child(content).focusable(false).focus_on_click(false).build();
     button.add_css_class("flat");
     match link {
         Some(link) => {
             button.set_tooltip_text(Some(&target_tooltip(&link.target)));
-            let commander = Rc::downgrade(commander);
+            let opener = Rc::downgrade(opener);
             button.connect_clicked(move |_| {
-                if let Some(commander) = commander.upgrade() {
-                    open_link(&commander, side, &link);
+                if let Some(opener) = opener.upgrade() {
+                    opener.open_link(&link);
                 }
             });
         }
@@ -269,52 +262,6 @@ fn close_on_click(button: &gtk::Button, popover: &gtk::Popover) {
             popover.popdown();
         }
     });
-}
-
-/// Shows where `link` leads in the panel of `side`; a URI is mounted first
-/// (GIO and gvfs, asking for a password in a window when needed) and shown
-/// through the local path gvfs gives it. When it cannot be opened, the
-/// user's own words of the link come first, the system's reason below.
-fn open_link(commander: &Rc<Commander>, side: usize, link: &Link) {
-    let unavailable = link.unavailable.clone();
-    let uri = match &link.target {
-        Target::Local(path) => return show_link_dir(commander, side, path.clone(), unavailable.as_deref()),
-        Target::Uri(uri) => uri.clone(),
-    };
-    let window = commander.panels()[side].window();
-    let file = gio::File::for_uri(&uri);
-    let operation = gtk::MountOperation::new(window.as_ref());
-    let message = fill(&gettext("Cannot open {place}"), &[("place", &uri)]);
-    let no_path = gettext("The system gives it no local path; it needs gvfs and its gvfsd-fuse.");
-    let (commander, mounted) = (Rc::downgrade(commander), file.clone());
-    file.mount_enclosing_volume(gio::MountMountFlags::NONE, Some(&operation), None::<&gio::Cancellable>, move |result| {
-        let detail = match result {
-            Err(error) if !error.matches(gio::IOErrorEnum::AlreadyMounted) => error.message().to_owned(),
-            _ => match (commander.upgrade(), mounted.path()) {
-                (Some(commander), Some(path)) => return show_link_dir(&commander, side, path, unavailable.as_deref()),
-                (None, _) => return,
-                (Some(_), None) => no_path,
-            },
-        };
-        match unavailable {
-            Some(words) => dialogs::show_error(window.as_ref(), &words, &format!("{message}\n{detail}")),
-            None => dialogs::show_error(window.as_ref(), &message, &detail),
-        }
-    });
-}
-
-/// `path` of an own link in the panel of `side`; when it cannot be listed,
-/// the user's words (if any) above the error.
-fn show_link_dir(commander: &Rc<Commander>, side: usize, path: PathBuf, unavailable: Option<&str>) {
-    commander.set_active(side);
-    let panel = &commander.panels()[side];
-    if let Err(err) = panel.try_change_dir(path, None) {
-        match unavailable {
-            Some(words) => dialogs::show_error(panel.window().as_ref(), words, &format!("{err}\n{}", err.reason())),
-            None => panel.show_error(&err),
-        }
-    }
-    panel.focus();
 }
 
 /// `places.toml` cannot be used: a warning in the bar, the reason in its
@@ -335,8 +282,8 @@ fn places_error_button(error: &PlacesError) -> gtk::Button {
     button
 }
 
-/// Icon and name; a click shows the drive in the panel of `side`.
-fn drive_button(commander: &Rc<Commander>, side: usize, drive: &MountPoint, flat: bool) -> gtk::Button {
+/// Icon and name; a click shows the drive in the panel of the opener.
+fn drive_button(opener: &Rc<Opener>, drive: &MountPoint, flat: bool) -> gtk::Button {
     let content = gtk::Box::builder().spacing(4).build();
     content.append(&gtk::Image::from_icon_name(drive_icon(drive.kind)));
     content.append(&gtk::Label::new(Some(&drive.display_name())));
@@ -354,20 +301,13 @@ fn drive_button(commander: &Rc<Commander>, side: usize, drive: &MountPoint, flat
     if flat {
         button.add_css_class("flat");
     }
-    let (commander, path) = (Rc::downgrade(commander), drive.path.clone());
+    let (opener, path) = (Rc::downgrade(opener), drive.path.clone());
     button.connect_clicked(move |_| {
-        if let Some(commander) = commander.upgrade() {
-            show_in_panel(&commander, side, path.clone());
+        if let Some(opener) = opener.upgrade() {
+            opener.open_link(&Link { target: Target::Local(path.clone()), unavailable: None });
         }
     });
     button
-}
-
-fn show_in_panel(commander: &Rc<Commander>, side: usize, path: PathBuf) {
-    commander.set_active(side);
-    let panel = &commander.panels()[side];
-    panel.change_dir(path);
-    panel.focus();
 }
 
 struct Header {
@@ -390,7 +330,7 @@ impl Header {
     }
 }
 
-fn header(commander: &Rc<Commander>, side: usize, drives: &[MountPoint]) -> Header {
+fn header(commander: &Rc<Commander>, side: usize, opener: &Rc<Opener>, drives: &[MountPoint]) -> Header {
     let row = gtk::Box::builder().spacing(2).build();
     row.add_css_class("dc-bar");
 
@@ -404,7 +344,7 @@ fn header(commander: &Rc<Commander>, side: usize, drives: &[MountPoint]) -> Head
         kind: DriveKind::HardDisk,
     };
     for drive in std::iter::once(&root).chain(drives) {
-        let button = drive_button(commander, side, drive, true);
+        let button = drive_button(opener, drive, true);
         let popover = popover.downgrade();
         button.connect_clicked(move |_| {
             if let Some(popover) = popover.upgrade() {

@@ -183,6 +183,11 @@ menubar > item:focus-visible {
 .dc-current-drive { background: var(--dc-current-drive-color); }
 /* The user's own places in the drive bar: bold, in the accent. */
 .dc-own-place { color: var(--accent-color); font-weight: bold; }
+/* Opening a place: the loader, then the failure, on a card over the panel's files. */
+.dc-card { padding: 24px 32px; border-radius: 12px; background: var(--popover-bg-color); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+.dc-card spinner { min-width: 32px; min-height: 32px; }
+.dc-card-message { font-weight: bold; }
+.dc-card-warning { color: var(--warning-color); }
 /* Highlighted, the accent text would sink into the accent background. */
 .dc-own-place.dc-current-drive { color: var(--window-fg-color); }
 .dc-tab { padding: 2px 10px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, currentColor 8%, transparent); }
