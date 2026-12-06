@@ -19,12 +19,13 @@ use dc_i18n::{fill, gettext};
 use dc_core::places::{Place, Places, PlacesError, Target};
 use dc_vfs::mounts::{self, DriveKind, MountPoint};
 use gtk::prelude::*;
-use gtk::glib;
+use gtk::{gdk, gio, glib};
 
 use crate::commander::Commander;
 use crate::dialogs;
 use crate::opener::{Link, Opener};
 use crate::own_places::OwnPlaces;
+use crate::panel_view;
 use crate::texts;
 use crate::wrap_layout::WrapLayout;
 
@@ -41,6 +42,14 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
     column.append(&header.row);
     column.append(&tabs);
     column.append(&files);
+
+    let dropping = Rc::downgrade(commander);
+    panel.connect_dropped(move |files, dir, moving| {
+        if let Some(commander) = dropping.upgrade() {
+            commander.drop_files(side, files, &dir, moving);
+        }
+    });
+    column.add_controller(panel_drop_target(commander, side, &column));
 
     let (weak, named) = (Rc::downgrade(&drive_bar), Rc::downgrade(&panel));
     places.connect_changed(move |places| {
@@ -60,6 +69,45 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
         tab_label.set_text(&if found { gettext("Search result") } else { tab_title(path) });
     });
     column
+}
+
+/// Files dropped anywhere on the column of a panel, but a directory row
+/// (that one takes them itself): into the directory the panel shows. Not
+/// into an archive or a list of items found.
+fn panel_drop_target(commander: &Rc<Commander>, side: usize, column: &gtk::Box) -> gtk::DropTarget {
+    let target = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY | gdk::DragAction::MOVE);
+    let accepting = Rc::downgrade(commander);
+    target.connect_accept(move |_, drop| {
+        let Some(commander) = accepting.upgrade() else { return false };
+        let panel = &commander.panels()[side];
+        !panel.in_archive() && !panel.is_found() && !panel_view::pointless_drop(drop, &panel.path())
+    });
+    let highlighted = column.downgrade();
+    target.connect_enter(move |target, _, _| {
+        if let Some(column) = highlighted.upgrade() {
+            column.add_css_class("dc-drop-panel");
+        }
+        panel_view::drop_action(target)
+    });
+    target.connect_motion(|target, _, _| panel_view::drop_action(target));
+    let highlighted = column.downgrade();
+    target.connect_leave(move |_| {
+        if let Some(column) = highlighted.upgrade() {
+            column.remove_css_class("dc-drop-panel");
+        }
+    });
+    let dropping = Rc::downgrade(commander);
+    target.connect_drop(move |target, value, _, _| {
+        let (Some(commander), Ok(files)) = (dropping.upgrade(), value.get::<gdk::FileList>()) else { return false };
+        let paths: Vec<PathBuf> = files.files().iter().filter_map(gio::prelude::FileExt::path).collect();
+        if paths.is_empty() {
+            return false;
+        }
+        let dir = commander.panels()[side].path();
+        commander.drop_files(side, paths, &dir, panel_view::is_moving(target));
+        true
+    });
+    target
 }
 
 /// The bar of drives, after the user's own places (`places.toml`), which

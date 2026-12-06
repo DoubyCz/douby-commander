@@ -98,8 +98,16 @@ pub struct PanelView {
     terminal_shown: Cell<bool>,
     /// Told when the keyboard focus comes into the panel, the terminal too.
     focus_enter: RefCell<Option<Rc<dyn Fn()>>>,
+    /// Told the files dropped on a directory of the panel (see [`Dropped`]).
+    dropped: RefCell<Option<Rc<Dropped>>>,
+    /// A drag of this panel's items is on its way.
+    dragging: Cell<bool>,
     this: Weak<Self>,
 }
+
+/// Files dropped on the panel, the directory they go into, and whether
+/// Shift was held (moving, F6) or not (copying, F5).
+pub type Dropped = dyn Fn(Vec<PathBuf>, PathBuf, bool);
 
 /// Sizes of directories to calculate (Space), one after another in a
 /// worker thread, so that the panel stays usable meanwhile. Leaving the
@@ -283,6 +291,8 @@ impl PanelView {
             terminal: RefCell::default(),
             terminal_shown: Cell::new(false),
             focus_enter: RefCell::default(),
+            dropped: RefCell::default(),
+            dragging: Cell::new(false),
             this: this.clone(),
         });
         view.setup_columns();
@@ -1769,6 +1779,56 @@ impl PanelView {
         self.path_listeners.borrow_mut().push(Box::new(callback));
     }
 
+    /// Drag and drop as the original (`TFileViewWithMainCtrl`): a drag
+    /// starting on a marked item carries all marked ones, on an unmarked
+    /// one only that item. Nothing in archives (not on disk) and not `..`.
+    fn drag_paths(&self, index: usize) -> Vec<PathBuf> {
+        if self.in_archive() {
+            return Vec::new();
+        }
+        let panel = self.panel.borrow();
+        let Some(item) = panel.items().get(index).filter(|item| !item.is_parent()) else { return Vec::new() };
+        if item.is_selected() {
+            panel.items().iter().filter(|item| item.is_selected()).map(|item| panel.item_path(item)).collect()
+        } else {
+            vec![panel.item_path(item)]
+        }
+    }
+
+    /// Where a drop on the item at `index` goes: into a directory (or a
+    /// link to one), `..` into the parent. `None` for anything else, which
+    /// the panel's directory takes (see `panel_column`).
+    fn drop_dir(&self, index: usize) -> Option<PathBuf> {
+        if self.in_archive() || self.is_found() {
+            return None;
+        }
+        let panel = self.panel.borrow();
+        let item = panel.items().get(index)?;
+        if item.is_parent() {
+            panel.path().parent().map(Path::to_owned)
+        } else {
+            item.is_directory_like().then(|| panel.item_path(item))
+        }
+    }
+
+    /// `callback` takes the files dropped on a directory of the panel.
+    pub fn connect_dropped(&self, callback: impl Fn(Vec<PathBuf>, PathBuf, bool) + 'static) {
+        *self.dropped.borrow_mut() = Some(Rc::new(callback));
+    }
+
+    fn files_dropped(&self, files: Vec<PathBuf>, dir: PathBuf, moving: bool) {
+        let dropped = self.dropped.borrow().clone();
+        if let Some(dropped) = dropped {
+            dropped(files, dir, moving);
+        }
+    }
+
+    /// Whether a drag of this panel's items is on its way (to unmark them
+    /// once dropped, as the original).
+    pub fn is_dragging(&self) -> bool {
+        self.dragging.get()
+    }
+
     /// `callback` runs when the item under the cursor may have changed,
     /// often several times for one change: it should only schedule work.
     pub fn connect_cursor_changed(&self, callback: impl Fn() + 'static) {
@@ -1977,6 +2037,7 @@ fn setup_cell(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gtk::La
 
 /// As [`setup_cell`] for a cell whose `child` holds the `label` and more.
 fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gtk::Label, child: &gtk::Widget) {
+    add_drag_and_drop(view, list_item, child);
     let click = gtk::GestureClick::new();
     let (view, item) = (view.clone(), list_item.downgrade());
     click.connect_pressed(move |gesture, _, _, _| {
@@ -2002,6 +2063,98 @@ fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gt
         .bind(label, "css-classes", Some(list_item));
 
     list_item.set_child(Some(child));
+}
+
+/// A cell's part of drag and drop: dragging its item (all marked ones
+/// when it is marked) and taking drops when its item is a directory.
+fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gtk::Widget) {
+    let index_of = |item: &glib::WeakRef<gtk::ListItem>| item.upgrade().and_then(|item| usize::try_from(item.position()).ok());
+
+    let drag = gtk::DragSource::builder().actions(gdk::DragAction::COPY | gdk::DragAction::MOVE).build();
+    let (source_view, item) = (view.clone(), list_item.downgrade());
+    drag.connect_prepare(move |_, _, _| {
+        let view = source_view.upgrade()?;
+        let paths = view.drag_paths(index_of(&item)?);
+        if paths.is_empty() {
+            return None;
+        }
+        let files: Vec<gio::File> = paths.iter().map(gio::File::for_path).collect();
+        Some(gdk::ContentProvider::for_value(&gdk::FileList::from_array(&files).to_value()))
+    });
+    let (begin_view, cell) = (view.clone(), child.downgrade());
+    drag.connect_drag_begin(move |source, _| {
+        if let Some(view) = begin_view.upgrade() {
+            view.dragging.set(true);
+        }
+        if let Some(cell) = cell.upgrade() {
+            source.set_icon(Some(&gtk::WidgetPaintable::new(Some(&cell))), 0, 0);
+        }
+    });
+    let end_view = view.clone();
+    drag.connect_drag_end(move |_, _, _| {
+        if let Some(view) = end_view.upgrade() {
+            view.dragging.set(false);
+        }
+    });
+    child.add_controller(drag);
+
+    let target = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY | gdk::DragAction::MOVE);
+    let (target_view, item) = (view.clone(), list_item.downgrade());
+    let dir_of: Rc<dyn Fn() -> Option<(Rc<PanelView>, PathBuf)>> = Rc::new(move || {
+        let view = target_view.upgrade()?;
+        let dir = view.drop_dir(index_of(&item)?)?;
+        Some((view, dir))
+    });
+    let accept_dir = Rc::clone(&dir_of);
+    target.connect_accept(move |_, drop| accept_dir().is_some_and(|(_, dir)| !pointless_drop(drop, &dir)));
+    let cell = child.downgrade();
+    target.connect_enter(move |target, _, _| {
+        if let Some(cell) = cell.upgrade() {
+            cell.add_css_class("dc-drop-target");
+        }
+        drop_action(target)
+    });
+    target.connect_motion(|target, _, _| drop_action(target));
+    let cell = child.downgrade();
+    target.connect_leave(move |_| {
+        if let Some(cell) = cell.upgrade() {
+            cell.remove_css_class("dc-drop-target");
+        }
+    });
+    target.connect_drop(move |target, value, _, _| {
+        let (Some((view, dir)), Ok(files)) = (dir_of(), value.get::<gdk::FileList>()) else { return false };
+        let paths: Vec<PathBuf> = files.files().iter().filter_map(gio::prelude::FileExt::path).collect();
+        if paths.is_empty() {
+            return false;
+        }
+        view.files_dropped(paths, dir, is_moving(target));
+        true
+    });
+    child.add_controller(target);
+}
+
+/// Shift held: moving (F6), else copying (F5), as the cursor shows it.
+pub fn is_moving(target: &gtk::DropTarget) -> bool {
+    target.current_event_state().contains(gdk::ModifierType::SHIFT_MASK)
+}
+
+pub fn drop_action(target: &gtk::DropTarget) -> gdk::DragAction {
+    if is_moving(target) { gdk::DragAction::MOVE } else { gdk::DragAction::COPY }
+}
+
+/// A drop of our own drag that would do nothing: a directory onto itself,
+/// or items into the directory they are in already. Drags of other
+/// applications are always taken.
+pub fn pointless_drop(drop: &gdk::Drop, dir: &Path) -> bool {
+    let Some(files) = drop
+        .drag()
+        .and_then(|drag| drag.content().value(gdk::FileList::static_type()).ok())
+        .and_then(|value| value.get::<gdk::FileList>().ok())
+    else {
+        return false;
+    };
+    let paths: Vec<PathBuf> = files.files().iter().filter_map(gio::prelude::FileExt::path).collect();
+    paths.iter().any(|path| path == dir) || paths.iter().all(|path| path.parent() == Some(dir))
 }
 
 /// Runs `callback` when the keyboard focus comes into `widget`.

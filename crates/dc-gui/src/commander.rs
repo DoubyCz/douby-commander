@@ -792,7 +792,38 @@ impl Commander {
         }
         let target = initial_target(&items, (!same_panel).then(|| self.panels[1 - self.active.get()].path()).as_deref());
         let names: Vec<OsString> = items.into_iter().map(|(name, _)| name).collect();
+        // Out of an archive: extracting, a relative target is relative to
+        // the archive's directory (as in the original).
+        let archive = panel.archive_file();
+        let extract_bytes: u64 = if archive.is_some() { paths.iter().map(|path| panel.archive_bytes(path)).sum() } else { 0 };
+        let transfer = Transfer { mode, names, paths, dir, target, archive, extract_bytes, source: Some(Rc::clone(&panel)) };
+        self.confirm_transfer(&panel, transfer);
+    }
 
+    /// Files dropped on the panel of `side` (drag and drop), into `dir`:
+    /// the dialog of F5, of F6 when `moving` (Shift held), with `dir` as
+    /// the target. Items dragged from a panel are unmarked once on their
+    /// way, as F5 does.
+    pub fn drop_files(self: &Rc<Self>, side: usize, paths: Vec<PathBuf>, dir: &Path, moving: bool) {
+        let mode = if moving { TransferMode::Move } else { TransferMode::Copy };
+        let items: Vec<(OsString, bool)> =
+            paths.iter().filter_map(|path| Some((path.file_name()?.to_owned(), path.is_dir()))).collect();
+        // The root has no name to copy under.
+        let Some(base) = paths.first().and_then(|path| path.parent()).map(Path::to_owned) else { return };
+        if items.len() != paths.len() {
+            return;
+        }
+        let target = initial_target(&items, Some(dir));
+        let names = items.into_iter().map(|(name, _)| name).collect();
+        let source = self.panels.iter().find(|panel| panel.is_dragging()).cloned();
+        let transfer = Transfer { mode, names, paths, dir: base, target, archive: None, extract_bytes: 0, source };
+        self.confirm_transfer(&self.panels[side], transfer);
+    }
+
+    /// The copy or move dialog for `transfer`, over the window of `panel`;
+    /// confirmed, the operation starts.
+    fn confirm_transfer(&self, panel: &PanelView, transfer: Transfer) {
+        let Transfer { mode, names, paths, dir, target, archive, extract_bytes, source } = transfer;
         let operations = Rc::clone(&self.operations);
         let request = copy_dialog::Request {
             mode,
@@ -801,11 +832,6 @@ impl Commander {
             last_queue: operations.last_queue(QueueMemory::Transfer),
             new_queue: operations.new_queue(),
         };
-        // Out of an archive: extracting, a relative target is relative to
-        // the archive's directory (as in the original).
-        let archive = panel.archive_file();
-        let extract_bytes: u64 = if archive.is_some() { paths.iter().map(|path| panel.archive_bytes(path)).sum() } else { 0 };
-        let source_panel = Rc::clone(&panel);
         copy_dialog::show(panel.window().as_ref(), &request, move |confirmed| {
             let base = archive.as_ref().and_then(|file| file.parent()).unwrap_or(&dir);
             let Some(destination) = Destination::parse(&confirmed.target, base, names.len()) else { return };
@@ -822,8 +848,10 @@ impl Commander {
             };
             operations.start(operation, confirmed.queue, QueueMemory::Transfer);
             // As the original: marks go once the operation is on its way.
-            source_panel.mark_all(false);
-            source_panel.focus();
+            if let Some(source) = &source {
+                source.mark_all(false);
+                source.focus();
+            }
         });
     }
 
@@ -834,6 +862,20 @@ impl Commander {
             panel.reload_or_leave();
         }
     }
+}
+
+/// A copy or move to confirm: the items (`paths`, their `names`) in
+/// `dir`, the target to offer, from an archive extracting.
+struct Transfer {
+    mode: TransferMode,
+    names: Vec<OsString>,
+    paths: Vec<PathBuf>,
+    dir: PathBuf,
+    target: String,
+    archive: Option<PathBuf>,
+    extract_bytes: u64,
+    /// The panel the items are from, unmarked once they are on their way.
+    source: Option<Rc<PanelView>>,
 }
 
 /// Confirmation text of the original (`rsMsgDelSel`, `rsMsgDelFlDr` and

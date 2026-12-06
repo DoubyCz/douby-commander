@@ -183,6 +183,9 @@ menubar > item:focus-visible {
 .dc-current-drive { background: var(--dc-current-drive-color); }
 /* The user's own places in the drive bar: bold, in the accent. */
 .dc-own-place { color: var(--accent-color); font-weight: bold; }
+/* Drag and drop: the directory row or the panel a drop goes into. */
+.dc-drop-target { background: var(--dc-current-drive-color); border-radius: 4px; }
+.dc-drop-panel { box-shadow: inset 0 0 0 2px var(--accent-bg-color); }
 /* Opening a place: the loader, then the failure, on a card over the panel's files. */
 .dc-card { padding: 24px 32px; border-radius: 12px; background: var(--popover-bg-color); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 .dc-card spinner { min-width: 32px; min-height: 32px; }
