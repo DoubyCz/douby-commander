@@ -16,6 +16,7 @@ mod menu;
 mod multi_rename;
 mod music_view;
 mod operations;
+mod own_places;
 mod panel_column;
 mod panel_terminal;
 mod panel_view;

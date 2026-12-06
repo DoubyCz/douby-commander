@@ -13,6 +13,7 @@ pub mod mask;
 pub mod multi_rename;
 mod panel;
 pub mod path_input;
+pub mod places;
 pub mod preview;
 pub mod program;
 pub mod properties;

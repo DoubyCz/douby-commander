@@ -13,6 +13,7 @@ use gtk::prelude::*;
 use crate::addons::AddonsUi;
 use crate::commander::Commander;
 use crate::operations::OperationsUi;
+use crate::own_places::OwnPlaces;
 use crate::panel_view::PanelView;
 use crate::settings::Settings;
 use crate::splitter::Splitter;
@@ -51,7 +52,8 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     follow_operations(&commander, &operations);
 
     let drives = mounts::mount_points();
-    let columns = [panel_column::build(&commander, 0, &drives), panel_column::build(&commander, 1, &drives)];
+    let places = OwnPlaces::new();
+    let columns = [panel_column::build(&commander, 0, &drives, &places), panel_column::build(&commander, 1, &drives, &places)];
     // Each column in a stack: the quick view (F3) shows in the place of a
     // whole column without disturbing it.
     let covers = columns.map(|column| {
@@ -96,6 +98,8 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     let function_bar = function_bar::build(&commander);
     content.append(function_bar.widget());
     window.set_child(Some(&content));
+    // The window keeps the own places (and their file monitor) alive.
+    window.connect_destroy(move |_| drop(Rc::clone(&places)));
 
     // Back from a dialog, the progress window or a question of an
     // operation: the keyboard goes to the active panel again, unless it

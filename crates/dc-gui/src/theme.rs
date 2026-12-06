@@ -181,6 +181,10 @@ menubar > item:focus-visible {
 .dc-status { padding: 2px 6px; }
 .dc-bar button { padding: 2px 4px; min-height: 0; }
 .dc-current-drive { background: var(--dc-current-drive-color); }
+/* The user's own places in the drive bar: bold, in the accent. */
+.dc-own-place { color: var(--accent-color); font-weight: bold; }
+/* Highlighted, the accent text would sink into the accent background. */
+.dc-own-place.dc-current-drive { color: var(--window-fg-color); }
 .dc-tab { padding: 2px 10px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, currentColor 8%, transparent); }
 .dc-active .dc-tab { background: var(--dc-current-drive-color); }
 /* A page of a document in the quick view, on its own sheet. */

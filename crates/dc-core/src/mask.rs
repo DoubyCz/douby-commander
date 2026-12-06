@@ -72,6 +72,15 @@ fn base_letter(ch: char) -> char {
     }
 }
 
+/// Whether `text` matches one `mask` whole, exactly as written (case and
+/// accents count, no `;` lists): `*` any run of characters, `/` too, and
+/// `?` one character.
+#[must_use]
+pub fn wildcard(mask: &str, text: &str) -> bool {
+    let (mask, text): (Vec<char>, Vec<char>) = (mask.chars().collect(), text.chars().collect());
+    wildcard_match(&mask, &text)
+}
+
 /// Glob match with `*` (any run of characters) and `?` (one character).
 pub(crate) fn wildcard_match(mask: &[char], name: &[char]) -> bool {
     let (mut m, mut n) = (0, 0);

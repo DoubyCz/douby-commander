@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-11-16 09:30+0100\n"
+"POT-Creation-Date: 2026-12-06 13:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -533,6 +533,11 @@ msgstr ""
 #: crates/dc-core/src/multi_rename.rs:468
 msgctxt "weekday short"
 msgid "Sat"
+msgstr ""
+
+#: crates/dc-core/src/places.rs:119
+#, rust-format
+msgid "Own places in {path} cannot be used"
 msgstr ""
 
 #: crates/dc-core/src/preview/pages.rs:48
@@ -1582,33 +1587,33 @@ msgstr ""
 msgid "Earlier texts"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:103
+#: crates/dc-gui/src/main.rs:104
 msgid "[PATH] | [LEFT RIGHT]"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:105
+#: crates/dc-gui/src/main.rs:106
 msgid ""
 "A path alone is shown in the active panel (the left one at start), two paths "
 "in the left and the right panel."
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:107
+#: crates/dc-gui/src/main.rs:108
 msgid "PATH"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:109
+#: crates/dc-gui/src/main.rs:110
 msgid "Path for the left panel"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:110
+#: crates/dc-gui/src/main.rs:111
 msgid "Path for the right panel"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:111
+#: crates/dc-gui/src/main.rs:112
 msgid "Active panel: L (left) or R (right)"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:126
+#: crates/dc-gui/src/main.rs:127
 #, rust-format
 msgid "Not a local path: {path}"
 msgstr ""
@@ -2412,55 +2417,64 @@ msgid ""
 "{operation} - {percent}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:50
+#: crates/dc-gui/src/panel_column.rs:54
 msgid "Search result"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:78
+#: crates/dc-gui/src/panel_column.rs:267
+#, rust-format
+msgid "Cannot open {place}"
+msgstr ""
+
+#: crates/dc-gui/src/panel_column.rs:268
+msgid "The system gives it no local path; it needs gvfs and its gvfsd-fuse."
+msgstr ""
+
+#: crates/dc-gui/src/panel_column.rs:309
 #, rust-format
 msgctxt "drive tooltip"
 msgid "{path} ({type})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:119
+#: crates/dc-gui/src/panel_column.rs:350
 #, rust-format
 msgid "{free} free"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:121
+#: crates/dc-gui/src/panel_column.rs:352
 #, rust-format
 msgid "{free} of {total} free"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:151
+#: crates/dc-gui/src/panel_column.rs:382
 msgid "Open drive list"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:161
+#: crates/dc-gui/src/panel_column.rs:392
 msgid "Show current directory of the right panel in the left panel"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:163
+#: crates/dc-gui/src/panel_column.rs:394
 msgid "Show current directory of the left panel in the right panel"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:166
+#: crates/dc-gui/src/panel_column.rs:397
 msgid "Directory Hotlist"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:167
+#: crates/dc-gui/src/panel_column.rs:398
 msgid "Go to root directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:168
+#: crates/dc-gui/src/panel_column.rs:399
 msgid "Go to parent directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:169
+#: crates/dc-gui/src/panel_column.rs:400
 msgid "Go to home directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:186 crates/dc-gui/src/toolbar.rs:79
+#: crates/dc-gui/src/panel_column.rs:417 crates/dc-gui/src/toolbar.rs:79
 #, rust-format
 msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"

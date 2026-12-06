@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-11-16 09:30+0100\n"
+"POT-Creation-Date: 2026-12-06 13:35+0100\n"
 "PO-Revision-Date: 2026-10-19 18:45+0200\n"
 "Last-Translator: Jiří Doubravský <douby@douby.cz>\n"
 "Language-Team: Czech\n"
@@ -553,6 +553,11 @@ msgstr "pá"
 msgctxt "weekday short"
 msgid "Sat"
 msgstr "so"
+
+#: crates/dc-core/src/places.rs:119
+#, rust-format
+msgid "Own places in {path} cannot be used"
+msgstr "Vlastní umístění v {path} nejde použít"
 
 #: crates/dc-core/src/preview/pages.rs:48
 msgid "pages of the document"
@@ -1631,11 +1636,11 @@ msgstr "Ukončit"
 msgid "Earlier texts"
 msgstr "Dřívější texty"
 
-#: crates/dc-gui/src/main.rs:103
+#: crates/dc-gui/src/main.rs:104
 msgid "[PATH] | [LEFT RIGHT]"
 msgstr "[CESTA] | [LEVÁ PRAVÁ]"
 
-#: crates/dc-gui/src/main.rs:105
+#: crates/dc-gui/src/main.rs:106
 msgid ""
 "A path alone is shown in the active panel (the left one at start), two paths "
 "in the left and the right panel."
@@ -1643,23 +1648,23 @@ msgstr ""
 "Samotná cesta se ukáže v aktivním panelu (při startu levém), dvě cesty v "
 "levém a pravém panelu."
 
-#: crates/dc-gui/src/main.rs:107
+#: crates/dc-gui/src/main.rs:108
 msgid "PATH"
 msgstr "CESTA"
 
-#: crates/dc-gui/src/main.rs:109
+#: crates/dc-gui/src/main.rs:110
 msgid "Path for the left panel"
 msgstr "Cesta levého panelu"
 
-#: crates/dc-gui/src/main.rs:110
+#: crates/dc-gui/src/main.rs:111
 msgid "Path for the right panel"
 msgstr "Cesta pravého panelu"
 
-#: crates/dc-gui/src/main.rs:111
+#: crates/dc-gui/src/main.rs:112
 msgid "Active panel: L (left) or R (right)"
 msgstr "Aktivní panel: L (levý) nebo R (pravý)"
 
-#: crates/dc-gui/src/main.rs:126
+#: crates/dc-gui/src/main.rs:127
 #, rust-format
 msgid "Not a local path: {path}"
 msgstr "Není místní cesta: {path}"
@@ -2465,55 +2470,64 @@ msgstr ""
 "{queue} ({count})\n"
 "{operation} - {percent}"
 
-#: crates/dc-gui/src/panel_column.rs:50
+#: crates/dc-gui/src/panel_column.rs:54
 msgid "Search result"
 msgstr "Výsledky hledání"
 
-#: crates/dc-gui/src/panel_column.rs:78
+#: crates/dc-gui/src/panel_column.rs:267
+#, rust-format
+msgid "Cannot open {place}"
+msgstr "Nelze otevřít {place}"
+
+#: crates/dc-gui/src/panel_column.rs:268
+msgid "The system gives it no local path; it needs gvfs and its gvfsd-fuse."
+msgstr "Systém pro něj nedává místní cestu; je potřeba gvfs a jeho gvfsd-fuse."
+
+#: crates/dc-gui/src/panel_column.rs:309
 #, rust-format
 msgctxt "drive tooltip"
 msgid "{path} ({type})"
 msgstr "{path} ({type})"
 
-#: crates/dc-gui/src/panel_column.rs:119
+#: crates/dc-gui/src/panel_column.rs:350
 #, rust-format
 msgid "{free} free"
 msgstr "volné místo: {free}"
 
-#: crates/dc-gui/src/panel_column.rs:121
+#: crates/dc-gui/src/panel_column.rs:352
 #, rust-format
 msgid "{free} of {total} free"
 msgstr "volné místo: {free}, celková kapacita: {total}"
 
-#: crates/dc-gui/src/panel_column.rs:151
+#: crates/dc-gui/src/panel_column.rs:382
 msgid "Open drive list"
 msgstr "Otevřít seznam disků"
 
-#: crates/dc-gui/src/panel_column.rs:161
+#: crates/dc-gui/src/panel_column.rs:392
 msgid "Show current directory of the right panel in the left panel"
 msgstr "Zobrazit v levém panelu složku z pravého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:163
+#: crates/dc-gui/src/panel_column.rs:394
 msgid "Show current directory of the left panel in the right panel"
 msgstr "Zobrazit v pravém panelu složku z levého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:166
+#: crates/dc-gui/src/panel_column.rs:397
 msgid "Directory Hotlist"
 msgstr "Oblíbené složky"
 
-#: crates/dc-gui/src/panel_column.rs:167
+#: crates/dc-gui/src/panel_column.rs:398
 msgid "Go to root directory"
 msgstr "Přejít do kořenové složky"
 
-#: crates/dc-gui/src/panel_column.rs:168
+#: crates/dc-gui/src/panel_column.rs:399
 msgid "Go to parent directory"
 msgstr "Přejít do nadřazené složky"
 
-#: crates/dc-gui/src/panel_column.rs:169
+#: crates/dc-gui/src/panel_column.rs:400
 msgid "Go to home directory"
 msgstr "Přejít do domovské složky"
 
-#: crates/dc-gui/src/panel_column.rs:186 crates/dc-gui/src/toolbar.rs:79
+#: crates/dc-gui/src/panel_column.rs:417 crates/dc-gui/src/toolbar.rs:79
 #, rust-format
 msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"
