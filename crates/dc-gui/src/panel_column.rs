@@ -40,10 +40,13 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
     column.append(&tabs);
     column.append(panel.widget());
 
-    let weak = Rc::downgrade(&drive_bar);
+    let (weak, named) = (Rc::downgrade(&drive_bar), Rc::downgrade(&panel));
     places.connect_changed(move |places| {
         if let Some(bar) = weak.upgrade() {
             bar.fill(places);
+        }
+        if let Some(panel) = named.upgrade() {
+            panel.set_places(places.as_ref().ok().map(|places| Rc::new(places.clone())));
         }
     });
     let view = Rc::downgrade(&panel);

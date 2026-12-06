@@ -17,6 +17,7 @@ use dc_core::command::{Direction, RangeStep};
 use dc_core::mask::MaskList;
 use dc_core::quick_search::{Pattern, TYPING_TIMEOUT, TypeAhead};
 use dc_core::path_input::{self, Destination};
+use dc_core::places::Places;
 use dc_core::{Panel, SortColumn, SortDirection, Sorting, format};
 use dc_i18n::{N_, fill, gettext, ngettext, plural_count};
 use dc_vfs::{EntryKind, Vfs};
@@ -82,6 +83,8 @@ pub struct PanelView {
     syncing: Cell<bool>,
     type_ahead: RefCell<TypeAhead>,
     path_listeners: RefCell<Vec<PathListener>>,
+    /// The user's own places, naming directories in the path line.
+    places: RefCell<Option<Rc<Places>>>,
     /// Told when the item under the cursor may have changed (the quick view).
     cursor_listeners: RefCell<Vec<Box<dyn Fn()>>>,
     /// Scroll position of directories left for a subdirectory, restored
@@ -273,6 +276,7 @@ impl PanelView {
             syncing: Cell::new(false),
             type_ahead: RefCell::new(TypeAhead::default()),
             path_listeners: RefCell::default(),
+            places: RefCell::default(),
             cursor_listeners: RefCell::default(),
             scroll_memory: RefCell::default(),
             size_jobs: RefCell::default(),
@@ -1705,14 +1709,9 @@ impl PanelView {
         self.store.splice(0, self.store.n_items(), &rows);
         self.syncing.set(false);
 
-        let shown = if panel.is_found() {
-            fill(&gettext("Search result: {path}"), &[("path", &panel.path().display())])
-        } else {
-            panel.path().display().to_string()
-        };
-        self.path_edit.label.set_text(&shown);
         let path = panel.path().to_owned();
         drop(panel);
+        self.show_path_line();
         self.update_status();
         self.update_list_headers();
         if had_focus {
@@ -1727,6 +1726,33 @@ impl PanelView {
         let terminal = self.terminal.borrow().clone();
         if let Some(terminal) = terminal {
             terminal.follow(&self.local_dir());
+        }
+    }
+
+    /// The user's own places (`places.toml`): a directory they name shows
+    /// by those names in the path line (`Soubory PC1 > Disk D/EU`), the real
+    /// path in its tooltip.
+    pub fn set_places(&self, places: Option<Rc<Places>>) {
+        *self.places.borrow_mut() = places;
+        self.show_path_line();
+    }
+
+    fn show_path_line(&self) {
+        let panel = self.panel.borrow();
+        let path = panel.path();
+        let named = (!panel.is_found())
+            .then(|| self.places.borrow().as_ref()?.named_path(path, &glib::home_dir(), |name| std::env::var_os(name)))
+            .flatten();
+        let label = &self.path_edit.label;
+        if panel.is_found() {
+            label.set_text(&fill(&gettext("Search result: {path}"), &[("path", &path.display())]));
+            label.set_tooltip_text(None);
+        } else if let Some(named) = named {
+            label.set_text(&named);
+            label.set_tooltip_text(Some(&path.display().to_string()));
+        } else {
+            label.set_text(&path.display().to_string());
+            label.set_tooltip_text(None);
         }
     }
 

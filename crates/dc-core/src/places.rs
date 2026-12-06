@@ -140,6 +140,42 @@ impl Places {
         })
     }
 
+    /// `path` as the user's names show it, for the path line of a panel:
+    /// the place or item leading the deepest into it in place of its
+    /// directory (`Soubory PC1 > Disk D`), the rest as a path after it
+    /// (`Soubory PC1 > Disk D/EU`). On a tie the place wins over its item
+    /// (an item "All" leading where the place leads). `None` outside all.
+    #[must_use]
+    pub fn named_path(&self, path: &Path, home: &Path, var: impl Fn(&str) -> Option<OsString>) -> Option<String> {
+        let local = |text: &str| match Target::parse(text, home, &var) {
+            Some(Target::Local(dir)) => Some(dir),
+            _ => None,
+        };
+        let mut best: Option<(usize, bool, PathBuf, Vec<&str>)> = None;
+        for place in &self.list {
+            let own = place.path.as_deref().and_then(local).map(|dir| (dir, true, vec![place.name.as_str()]));
+            let items = place.items.iter().filter_map(|item| {
+                local(&item.path).map(|dir| (dir, false, vec![place.name.as_str(), item.name.as_str()]))
+            });
+            for (dir, is_place, names) in own.into_iter().chain(items) {
+                if !path.starts_with(&dir) {
+                    continue;
+                }
+                let depth = dir.components().count();
+                if best.as_ref().is_none_or(|(best_depth, best_place, ..)| (depth, is_place) > (*best_depth, *best_place)) {
+                    best = Some((depth, is_place, dir, names));
+                }
+            }
+        }
+        let (_, _, dir, names) = best?;
+        // The names by arrows, the real directories below them by slashes.
+        let virtual_part = names.join(" > ");
+        match path.strip_prefix(&dir) {
+            Ok(rest) if !rest.as_os_str().is_empty() => Some(format!("{virtual_part}/{}", rest.display())),
+            _ => Some(virtual_part),
+        }
+    }
+
     /// The places in `path`, none when there is no such file.
     ///
     /// # Errors
@@ -234,6 +270,48 @@ path = "~/Music"
         assert!(places.hides_drive(Path::new("/mnt/pc1_d"), "pc1_d"));
         assert!(!places.hides_drive(Path::new("/mnt/pc12_d"), "pc12_d"));
         assert!(!places.hides_drive(Path::new("/home"), "home"));
+    }
+
+    #[test]
+    fn paths_named_by_the_deepest_place_or_item() {
+        let places = Places::parse(
+            r#"
+[[place]]
+name = "Místní soubory"
+path = "~"
+
+[[place.item]]
+name = "Všechny"
+path = "~"
+
+[[place.item]]
+name = "Dokumenty"
+path = "~/Dokumenty"
+
+[[place]]
+name = "Soubory PC1"
+path = "/mnt/pc1_home"
+
+[[place.item]]
+name = "Disk D"
+path = "/mnt/pc1_d"
+
+[[place]]
+name = "Vzdálené"
+path = "sftp://pc1/"
+"#,
+        )
+        .unwrap();
+        let named = |path: &str| places.named_path(Path::new(path), Path::new("/home/u"), |_| None);
+        assert_eq!(named("/home/u").as_deref(), Some("Místní soubory"));
+        assert_eq!(named("/home/u/Projekty/x").as_deref(), Some("Místní soubory/Projekty/x"));
+        assert_eq!(named("/home/u/Dokumenty").as_deref(), Some("Místní soubory > Dokumenty"));
+        assert_eq!(named("/home/u/Dokumenty/a b").as_deref(), Some("Místní soubory > Dokumenty/a b"));
+        assert_eq!(named("/home/u/Dokumentyx").as_deref(), Some("Místní soubory/Dokumentyx"));
+        assert_eq!(named("/mnt/pc1_d/EU").as_deref(), Some("Soubory PC1 > Disk D/EU"));
+        assert_eq!(named("/mnt/pc1_home").as_deref(), Some("Soubory PC1"));
+        assert_eq!(named("/mnt"), None);
+        assert_eq!(named("/usr/lib"), None);
     }
 
     #[test]
