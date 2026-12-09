@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-06 15:59+0100\n"
+"POT-Creation-Date: 2026-12-09 07:06+0100\n"
 "PO-Revision-Date: 2026-10-19 18:45+0200\n"
 "Last-Translator: Jiří Doubravský <douby@douby.cz>\n"
 "Language-Team: Czech\n"
@@ -17,50 +17,58 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
 
-#: crates/dc-core/src/addons.rs:43
+#: crates/dc-core/src/addons.rs:45
 msgid "Quick view (F3)"
 msgstr "Rychlý náhled (F3)"
 
-#: crates/dc-core/src/addons.rs:44
+#: crates/dc-core/src/addons.rs:46
 msgid "Find files: text of documents"
 msgstr "Hledání souborů: text dokumentů"
 
-#: crates/dc-core/src/addons.rs:55
+#: crates/dc-core/src/addons.rs:47
+msgid "Source bookmarks: encrypted folders"
+msgstr "Záložky zdrojů: šifrované složky"
+
+#: crates/dc-core/src/addons.rs:58
 msgid "text and source code with syntax highlighting"
 msgstr "text a zdrojový kód se zvýrazněním syntaxe"
 
-#: crates/dc-core/src/addons.rs:56
+#: crates/dc-core/src/addons.rs:59
 msgid "PDF documents page by page"
 msgstr "PDF dokumenty po stránkách"
 
-#: crates/dc-core/src/addons.rs:57
+#: crates/dc-core/src/addons.rs:60
 msgid "list of instruments in SoundFont banks"
 msgstr "seznam nástrojů ve zvukových bankách SoundFont"
 
-#: crates/dc-core/src/addons.rs:58
+#: crates/dc-core/src/addons.rs:61
 msgid "beginning of the text of books and documents (EPUB, FB2, DOCX, ODT)"
 msgstr "začátek textu knih a dokumentů (EPUB, FB2, DOCX, ODT)"
 
-#: crates/dc-core/src/addons.rs:59
+#: crates/dc-core/src/addons.rs:62
 msgid "metadata of almost any file: documents, pictures, fonts, programs"
 msgstr ""
 "metadata téměř libovolného souboru: dokumentů, obrázků, písem, programů"
 
-#: crates/dc-core/src/addons.rs:62
+#: crates/dc-core/src/addons.rs:65
 msgid "picture of the first page of PDF and comics"
 msgstr "obrázek první stránky PDF a komiksů"
 
-#: crates/dc-core/src/addons.rs:63
+#: crates/dc-core/src/addons.rs:66
 msgid "picture of office documents"
 msgstr "obrázek kancelářských dokumentů"
 
-#: crates/dc-core/src/addons.rs:64
+#: crates/dc-core/src/addons.rs:67
 msgid "cover of e-books"
 msgstr "obálka elektronických knih"
 
-#: crates/dc-core/src/addons.rs:65
+#: crates/dc-core/src/addons.rs:68
 msgid "sample of fonts"
 msgstr "ukázka písem"
+
+#: crates/dc-core/src/addons.rs:74
+msgid "encrypted folders of gocryptfs unlocked from the bar above a panel"
+msgstr "šifrované složky gocryptfs odemykané z lišty nad panelem"
 
 #: crates/dc-core/src/command.rs:340
 #, rust-format
@@ -554,11 +562,6 @@ msgctxt "weekday short"
 msgid "Sat"
 msgstr "so"
 
-#: crates/dc-core/src/places.rs:139
-#, rust-format
-msgid "Own places in {path} cannot be used"
-msgstr "Vlastní umístění v {path} nejde použít"
-
 #: crates/dc-core/src/preview/pages.rs:48
 msgid "pages of the document"
 msgstr "stránky dokumentu"
@@ -683,6 +686,26 @@ msgstr "vrchol hierarchie složek"
 msgid "{count} bytes of binary data"
 msgstr "{count} B binárních dat"
 
+#: crates/dc-core/src/source_bookmarks.rs:204
+#, rust-format
+msgid "Source bookmarks in {path} cannot be used"
+msgstr "Záložky zdrojů v {path} nejde použít"
+
+#: crates/dc-core/src/source_bookmarks.rs:309
+#, rust-format
+msgid ""
+"Source bookmarks of Douby Commander, converted from {file}.\n"
+"Saving the file takes effect at once, without a restart.\n"
+"hide: sources found by the program that the bar leaves out;\n"
+"with \"/\" at the start a mount point, otherwise the name on the button;\n"
+"\"*\" any characters (\"/\" too), \"?\" one character."
+msgstr ""
+"Záložky zdrojů Douby Commanderu, převedené z {file}.\n"
+"Uložení se projeví hned, bez restartu.\n"
+"hide: zdroje nalezené programem, které se v liště nemají ukazovat;\n"
+"s \"/\" na začátku přípojný bod, jinak jméno na tlačítku;\n"
+"\"*\" = cokoliv (i přes \"/\"), \"?\" = jeden znak."
+
 #: crates/dc-core/src/startup.rs:69
 #, rust-format
 msgid "Active panel must be L (left) or R (right), not {value}."
@@ -795,12 +818,16 @@ msgid ""
 msgstr ""
 "Instalace doplňků ({packages}) potřebuje oprávnění správce. Heslo pro sudo:"
 
-#: crates/dc-gui/src/addons.rs:328
+#: crates/dc-gui/src/addons.rs:328 crates/dc-gui/src/opener.rs:248
 msgid "Wrong password, try again."
 msgstr "Špatné heslo, zkuste to znovu."
 
+#: crates/dc-gui/src/addons.rs:331
+msgid "Administrator password"
+msgstr "Heslo správce"
+
 #: crates/dc-gui/src/addons.rs:427 crates/dc-gui/src/find_files/mod.rs:130
-#: crates/dc-gui/src/multi_rename.rs:271 crates/dc-gui/src/opener.rs:84
+#: crates/dc-gui/src/multi_rename.rs:271 crates/dc-gui/src/opener.rs:92
 #: crates/dc-gui/src/properties/mod.rs:207
 msgctxt "button"
 msgid "_Close"
@@ -810,92 +837,88 @@ msgstr "_Zavřít"
 msgid "Installing add-ons"
 msgstr "Instalace doplňků"
 
-#: crates/dc-gui/src/addons.rs:559
-msgid "Administrator password"
-msgstr "Heslo správce"
-
-#: crates/dc-gui/src/addons.rs:657
+#: crates/dc-gui/src/addons.rs:591
 msgid "_Install..."
 msgstr "_Instalovat…"
 
-#: crates/dc-gui/src/addons.rs:658
+#: crates/dc-gui/src/addons.rs:592
 msgid "_Details"
 msgstr "_Podrobnosti"
 
-#: crates/dc-gui/src/addons.rs:769 crates/dc-gui/src/addons.rs:776
+#: crates/dc-gui/src/addons.rs:703 crates/dc-gui/src/addons.rs:710
 #, rust-format
 msgid "Installing add-ons: {packages}  -  {doing}"
 msgstr "Instaluji doplňky: {packages}  -  {doing}"
 
-#: crates/dc-gui/src/addons.rs:777
+#: crates/dc-gui/src/addons.rs:711
 msgid "waiting for the administrator password"
 msgstr "čekám na heslo správce"
 
-#: crates/dc-gui/src/addons.rs:783
+#: crates/dc-gui/src/addons.rs:717
 #, rust-format
 msgid "Add-ons installed: {packages}"
 msgstr "Doplňky nainstalované: {packages}"
 
-#: crates/dc-gui/src/addons.rs:786
+#: crates/dc-gui/src/addons.rs:720
 #, rust-format
 msgid "Installing add-ons failed: {packages}"
 msgstr "Instalace doplňků se nezdařila: {packages}"
 
-#: crates/dc-gui/src/addons.rs:796
+#: crates/dc-gui/src/addons.rs:730
 #, rust-format
 msgid "{program} ({adds})"
 msgstr "{program} ({adds})"
 
-#: crates/dc-gui/src/addons.rs:801
+#: crates/dc-gui/src/addons.rs:735
 #, rust-format
 msgid "Add-ons would help here: {add_ons}"
 msgstr "Tady by pomohly doplňky: {add_ons}"
 
-#: crates/dc-gui/src/addons.rs:827
+#: crates/dc-gui/src/addons.rs:761
 msgid "Do not offer these add-ons here"
 msgstr "Tyto doplňky tu už nenabízet"
 
-#: crates/dc-gui/src/addons.rs:827
+#: crates/dc-gui/src/addons.rs:761
 msgid "Hide"
 msgstr "Skrýt"
 
-#: crates/dc-gui/src/commander.rs:219
+#: crates/dc-gui/src/commander.rs:227
 msgid ""
 "No terminal found. Install xdg-terminal-exec or set the TERMINAL variable."
 msgstr ""
 "Nenalezen žádný terminál. Nainstalujte xdg-terminal-exec nebo nastavte "
 "proměnnou TERMINAL."
 
-#: crates/dc-gui/src/commander.rs:222
+#: crates/dc-gui/src/commander.rs:230
 msgid "Cannot run the terminal"
 msgstr "Nelze spustit terminál"
 
-#: crates/dc-gui/src/commander.rs:385
+#: crates/dc-gui/src/commander.rs:393
 msgid "This does not work in a list of items found by a search."
 msgstr "V seznamu položek nalezených hledáním tohle nejde."
 
-#: crates/dc-gui/src/commander.rs:568 crates/dc-gui/src/multi_rename.rs:555
+#: crates/dc-gui/src/commander.rs:576 crates/dc-gui/src/multi_rename.rs:555
 #: crates/dc-gui/src/panel_view.rs:531
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr "Neplatný název souboru: {name}"
 
-#: crates/dc-gui/src/commander.rs:685 crates/dc-gui/src/panel_view.rs:709
+#: crates/dc-gui/src/commander.rs:693 crates/dc-gui/src/panel_view.rs:709
 #, rust-format
 msgid "{path} is not a directory."
 msgstr "{path} není složka."
 
-#: crates/dc-gui/src/commander.rs:888
+#: crates/dc-gui/src/commander.rs:896
 #, rust-format
 msgid "Delete selected \"{name}\" into trash can?"
 msgstr "Opravdu přesunout \"{name}\" do koše?"
 
-#: crates/dc-gui/src/commander.rs:890
+#: crates/dc-gui/src/commander.rs:898
 #, rust-format
 msgid "Delete selected \"{name}\"?"
 msgstr "Opravdu smazat \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:898
+#: crates/dc-gui/src/commander.rs:906
 #, rust-format
 msgid "Delete {count} selected file/directory into trash can?"
 msgid_plural "Delete {count} selected files/directories into trash can?"
@@ -903,7 +926,7 @@ msgstr[0] "Opravdu přesunout {count} vybranou položku do koše?"
 msgstr[1] "Opravdu přesunout {count} vybrané položky do koše?"
 msgstr[2] "Opravdu přesunout {count} vybraných položek do koše?"
 
-#: crates/dc-gui/src/commander.rs:903
+#: crates/dc-gui/src/commander.rs:911
 #, rust-format
 msgid "Delete {count} selected file/directory?"
 msgid_plural "Delete {count} selected files/directories?"
@@ -911,17 +934,17 @@ msgstr[0] "Opravdu smazat {count} vybranou položku?"
 msgstr[1] "Opravdu smazat {count} vybrané položky?"
 msgstr[2] "Opravdu smazat {count} vybraných položek?"
 
-#: crates/dc-gui/src/commander.rs:945
+#: crates/dc-gui/src/commander.rs:953
 #, rust-format
 msgid "Copy selected \"{name}\"?"
 msgstr "Kopírovat \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:945
+#: crates/dc-gui/src/commander.rs:953
 #, rust-format
 msgid "Rename/move selected \"{name}\"?"
 msgstr "Přejmenovat nebo přesunout \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:951
+#: crates/dc-gui/src/commander.rs:959
 #, rust-format
 msgid "Copy {count} selected file/directory?"
 msgid_plural "Copy {count} selected files/directories?"
@@ -929,7 +952,7 @@ msgstr[0] "Kopírovat {count} vybranou položku?"
 msgstr[1] "Kopírovat {count} vybrané položky?"
 msgstr[2] "Kopírovat {count} vybraných položek?"
 
-#: crates/dc-gui/src/commander.rs:954
+#: crates/dc-gui/src/commander.rs:962
 #, rust-format
 msgid "Rename/move {count} selected file/directory?"
 msgid_plural "Rename/move {count} selected files/directories?"
@@ -1010,7 +1033,7 @@ msgctxt "button"
 msgid "_Start"
 msgstr "_Spustit"
 
-#: crates/dc-gui/src/copy_dialog.rs:141 crates/dc-gui/src/dialogs.rs:260
+#: crates/dc-gui/src/copy_dialog.rs:141 crates/dc-gui/src/dialogs.rs:326
 msgid "New queue"
 msgstr "Nová fronta"
 
@@ -1071,45 +1094,45 @@ msgstr "Vytvoření nové složky"
 msgid "_Input new directory name:"
 msgstr "_Název nové složky:"
 
-#: crates/dc-gui/src/dialogs.rs:93
+#: crates/dc-gui/src/dialogs.rs:159
 msgid "Select mask"
 msgstr "Označit skupinu"
 
-#: crates/dc-gui/src/dialogs.rs:93
+#: crates/dc-gui/src/dialogs.rs:159
 msgid "Unselect mask"
 msgstr "Odznačit skupinu"
 
-#: crates/dc-gui/src/dialogs.rs:97
+#: crates/dc-gui/src/dialogs.rs:163
 msgid "_Input mask:"
 msgstr "_Vstupní maska:"
 
-#: crates/dc-gui/src/dialogs.rs:126
+#: crates/dc-gui/src/dialogs.rs:192
 msgid "Previous masks"
 msgstr "Předchozí masky"
 
-#: crates/dc-gui/src/dialogs.rs:134
+#: crates/dc-gui/src/dialogs.rs:200
 msgid "_Case sensitive"
 msgstr "_Rozlišovat velikost písmen"
 
-#: crates/dc-gui/src/dialogs.rs:136
+#: crates/dc-gui/src/dialogs.rs:202
 msgid "Ignore _accents"
 msgstr "Ignorovat _diakritiku"
 
-#: crates/dc-gui/src/dialogs.rs:211
+#: crates/dc-gui/src/dialogs.rs:277
 #, rust-format
 msgid "A_dd To Queue #{number}"
 msgstr "Při_dat do fronty #{number}"
 
-#: crates/dc-gui/src/dialogs.rs:298
+#: crates/dc-gui/src/dialogs.rs:364
 msgid "Create directories"
 msgstr "Vytvoření složek"
 
-#: crates/dc-gui/src/dialogs.rs:301
+#: crates/dc-gui/src/dialogs.rs:367
 #, rust-format
 msgid "Directory {path} does not exist."
 msgstr "Složka {path} neexistuje."
 
-#: crates/dc-gui/src/dialogs.rs:306
+#: crates/dc-gui/src/dialogs.rs:372
 #, rust-format
 msgid "Create {count} directory and go there?"
 msgid_plural "Create {count} directories and go there?"
@@ -1117,35 +1140,35 @@ msgstr[0] "Vytvořit {count} složku a přejít do ní?"
 msgstr[1] "Vytvořit {count} složky a přejít do nich?"
 msgstr[2] "Vytvořit {count} složek a přejít do nich?"
 
-#: crates/dc-gui/src/dialogs.rs:318
+#: crates/dc-gui/src/dialogs.rs:384
 msgid "C_reate and go"
 msgstr "_Vytvořit a přejít"
 
-#: crates/dc-gui/src/dialogs.rs:404
+#: crates/dc-gui/src/dialogs.rs:470
 msgid "new"
 msgstr "nová"
 
-#: crates/dc-gui/src/dialogs.rs:429 crates/dc-ops/src/operation.rs:86
+#: crates/dc-gui/src/dialogs.rs:495 crates/dc-ops/src/operation.rs:86
 msgctxt "button"
 msgid "_No"
 msgstr "_Ne"
 
-#: crates/dc-gui/src/dialogs.rs:429 crates/dc-ops/src/operation.rs:85
+#: crates/dc-gui/src/dialogs.rs:495 crates/dc-ops/src/operation.rs:85
 msgctxt "button"
 msgid "_Yes"
 msgstr "_Ano"
 
-#: crates/dc-gui/src/dialogs.rs:527
+#: crates/dc-gui/src/dialogs.rs:593
 msgctxt "button"
 msgid "Ot_her"
 msgstr "_Další"
 
-#: crates/dc-gui/src/dialogs.rs:574
+#: crates/dc-gui/src/dialogs.rs:640
 msgctxt "button"
 msgid "_OK"
 msgstr "_OK"
 
-#: crates/dc-gui/src/dialogs.rs:578 crates/dc-ops/src/operation.rs:92
+#: crates/dc-gui/src/dialogs.rs:644 crates/dc-ops/src/operation.rs:92
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Zrušit"
@@ -2454,41 +2477,70 @@ msgstr "Skladba {number} z {count}"
 msgid "Track {number}"
 msgstr "Skladba {number}"
 
-#: crates/dc-gui/src/opener.rs:82
+#: crates/dc-gui/src/opener.rs:90
 msgctxt "button"
 msgid "_Try Again"
 msgstr "_Zkusit znovu"
 
-#: crates/dc-gui/src/opener.rs:149 crates/dc-gui/src/opener.rs:206
+#: crates/dc-gui/src/opener.rs:158 crates/dc-gui/src/opener.rs:197
+#: crates/dc-gui/src/opener.rs:237 crates/dc-gui/src/opener.rs:321
 #, rust-format
 msgid "Cannot open {place}"
 msgstr "Nelze otevřít {place}"
 
-#: crates/dc-gui/src/opener.rs:150
+#: crates/dc-gui/src/opener.rs:159
 msgid "The system gives it no local path; it needs gvfs and its gvfsd-fuse."
 msgstr "Systém pro něj nedává místní cestu; je potřeba gvfs a jeho gvfsd-fuse."
 
-#: crates/dc-gui/src/opener.rs:216
+#: crates/dc-gui/src/opener.rs:200
+#, rust-format
+msgid "Unlocking {path}…"
+msgstr "Odemykám {path}…"
+
+#: crates/dc-gui/src/opener.rs:224 crates/dc-gui/src/opener.rs:331
+#: crates/dc-vfs/src/gocryptfs.rs:99
 #, rust-format
 msgid "{path} did not answer in time."
 msgstr "Složka {path} neodpověděla včas."
 
-#: crates/dc-gui/src/opener.rs:218
+#: crates/dc-gui/src/opener.rs:246
+#, rust-format
+msgid "The password in {path} is wrong."
+msgstr "Heslo v {path} nesedí."
+
+#: crates/dc-gui/src/opener.rs:256
+msgid "gocryptfs is not installed."
+msgstr "gocryptfs není nainstalovaný."
+
+#: crates/dc-gui/src/opener.rs:257
+msgid "Install it from the strip at the bottom of the window."
+msgstr "Nainstalujte ho z pruhu dole v okně."
+
+#: crates/dc-gui/src/opener.rs:262 crates/dc-gui/src/opener.rs:333
 msgid "The location is not available at the moment."
 msgstr "Umístění není v této chvíli dostupné."
 
-#: crates/dc-gui/src/opener.rs:271
-msgid "Still trying, the location seems to be inactive…"
-msgstr "Stále to zkouším, umístění je zřejmě neaktivní…"
-
-#: crates/dc-gui/src/opener.rs:273
-msgid "It is taking longer than usual…"
-msgstr "Trvá to déle než obvykle…"
-
 #: crates/dc-gui/src/opener.rs:275
+#, rust-format
+msgid "Password of the encrypted folder {name}:"
+msgstr "Heslo šifrované složky {name}:"
+
+#: crates/dc-gui/src/opener.rs:277
+msgid "Encrypted folder"
+msgstr "Šifrovaná složka"
+
+#: crates/dc-gui/src/opener.rs:305
 #, rust-format
 msgid "Opening {path}…"
 msgstr "Otevírám {path}…"
+
+#: crates/dc-gui/src/opener.rs:386
+msgid "Still trying, the location seems to be inactive…"
+msgstr "Stále to zkouším, umístění je zřejmě neaktivní…"
+
+#: crates/dc-gui/src/opener.rs:388
+msgid "It is taking longer than usual…"
+msgstr "Trvá to déle než obvykle…"
 
 #: crates/dc-gui/src/operations.rs:226
 #, rust-format
@@ -2506,55 +2558,60 @@ msgstr ""
 "{queue} ({count})\n"
 "{operation} - {percent}"
 
-#: crates/dc-gui/src/panel_column.rs:69
+#: crates/dc-gui/src/panel_column.rs:70
 msgid "Search result"
 msgstr "Výsledky hledání"
 
-#: crates/dc-gui/src/panel_column.rs:341
+#: crates/dc-gui/src/panel_column.rs:289
+#, rust-format
+msgid "{path} (encrypted folder {encrypted})"
+msgstr "{path} (šifrovaná složka {encrypted})"
+
+#: crates/dc-gui/src/panel_column.rs:356
 #, rust-format
 msgctxt "drive tooltip"
 msgid "{path} ({type})"
 msgstr "{path} ({type})"
 
-#: crates/dc-gui/src/panel_column.rs:375
+#: crates/dc-gui/src/panel_column.rs:390
 #, rust-format
 msgid "{free} free"
 msgstr "volné místo: {free}"
 
-#: crates/dc-gui/src/panel_column.rs:377
+#: crates/dc-gui/src/panel_column.rs:392
 #, rust-format
 msgid "{free} of {total} free"
 msgstr "volné místo: {free}, celková kapacita: {total}"
 
-#: crates/dc-gui/src/panel_column.rs:407
+#: crates/dc-gui/src/panel_column.rs:422
 msgid "Open drive list"
 msgstr "Otevřít seznam disků"
 
-#: crates/dc-gui/src/panel_column.rs:417
+#: crates/dc-gui/src/panel_column.rs:432
 msgid "Show current directory of the right panel in the left panel"
 msgstr "Zobrazit v levém panelu složku z pravého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:419
+#: crates/dc-gui/src/panel_column.rs:434
 msgid "Show current directory of the left panel in the right panel"
 msgstr "Zobrazit v pravém panelu složku z levého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:422
+#: crates/dc-gui/src/panel_column.rs:437
 msgid "Directory Hotlist"
 msgstr "Oblíbené složky"
 
-#: crates/dc-gui/src/panel_column.rs:423
+#: crates/dc-gui/src/panel_column.rs:438
 msgid "Go to root directory"
 msgstr "Přejít do kořenové složky"
 
-#: crates/dc-gui/src/panel_column.rs:424
+#: crates/dc-gui/src/panel_column.rs:439
 msgid "Go to parent directory"
 msgstr "Přejít do nadřazené složky"
 
-#: crates/dc-gui/src/panel_column.rs:425
+#: crates/dc-gui/src/panel_column.rs:440
 msgid "Go to home directory"
 msgstr "Přejít do domovské složky"
 
-#: crates/dc-gui/src/panel_column.rs:442 crates/dc-gui/src/toolbar.rs:79
+#: crates/dc-gui/src/panel_column.rs:457 crates/dc-gui/src/toolbar.rs:79
 #, rust-format
 msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"
@@ -3191,7 +3248,7 @@ msgid "Cannot delete directory {path}"
 msgstr "Nelze smazat složku {path}"
 
 #: crates/dc-ops/src/delete.rs:147 crates/dc-ops/src/transfer.rs:476
-#: crates/dc-vfs/src/lib.rs:103
+#: crates/dc-vfs/src/lib.rs:104
 #, rust-format
 msgid "Can not delete file {path}"
 msgstr "Nelze smazat soubor {path}"
@@ -3215,7 +3272,7 @@ msgid "Extracting"
 msgstr "Rozbalování"
 
 #: crates/dc-ops/src/extract.rs:66 crates/dc-ops/src/transfer.rs:726
-#: crates/dc-vfs/src/lib.rs:102
+#: crates/dc-vfs/src/lib.rs:103
 #, rust-format
 msgid "Can not create directory {path}!"
 msgstr "Složku {path} nelze vytvořit!"
@@ -3400,7 +3457,7 @@ msgstr "Soubor \"{path}\" nelze kopírovat ani přesunout sám na sebe!"
 msgid "Cannot copy special file {path}"
 msgstr "Nelze kopírovat speciální soubor {path}"
 
-#: crates/dc-ops/src/transfer.rs:917 crates/dc-vfs/src/lib.rs:99
+#: crates/dc-ops/src/transfer.rs:917 crates/dc-vfs/src/lib.rs:100
 #, rust-format
 msgid "Cannot read {path}"
 msgstr "Nelze přečíst {path}"
@@ -3438,27 +3495,61 @@ msgstr "Přesouvání"
 msgid "Copy ({number}) {name}"
 msgstr "Kopie ({number}) {name}"
 
-#: crates/dc-vfs/src/lib.rs:98
+#: crates/dc-vfs/src/gocryptfs.rs:93
+#, rust-format
+msgid "{path} is not an encrypted folder of gocryptfs or is not reachable."
+msgstr "{path} není šifrovaná složka gocryptfs, nebo není dostupná."
+
+#: crates/dc-vfs/src/gocryptfs.rs:107
+#, rust-format
+msgid "Cannot create {path}: {reason}"
+msgstr "Nelze vytvořit {path}: {reason}"
+
+#: crates/dc-vfs/src/gocryptfs.rs:128
+#, rust-format
+msgid "gocryptfs ended without an error, but {path} is not mounted."
+msgstr "gocryptfs skončil bez chyby, ale {path} není připojená."
+
+#: crates/dc-vfs/src/gocryptfs.rs:172
+msgid "gocryptfs did not unlock the folder in time."
+msgstr "gocryptfs složku neodemkl včas."
+
+#: crates/dc-vfs/src/gocryptfs.rs:186
+#, rust-format
+msgid "gocryptfs failed ({code}): {output}"
+msgstr "gocryptfs selhal ({code}): {output}"
+
+#: crates/dc-vfs/src/gocryptfs.rs:209
+#, rust-format
+msgid "{path} is in use: close the files and directories in it."
+msgstr "{path} se používá: zavřete soubory a složky v ní."
+
+#: crates/dc-vfs/src/gocryptfs.rs:211
+#, rust-format
+msgid "Cannot unmount {path}: {reason}"
+msgstr "Nelze odpojit {path}: {reason}"
+
+#: crates/dc-vfs/src/lib.rs:99
 #, rust-format
 msgid "Cannot read directory {path}"
 msgstr "Nelze přečíst složku {path}"
 
-#: crates/dc-vfs/src/lib.rs:101
+#: crates/dc-vfs/src/lib.rs:102
 #, rust-format
 msgid "Directory {path} exists!"
 msgstr "Složka {path} už existuje!"
 
-#: crates/dc-vfs/src/lib.rs:104
+#: crates/dc-vfs/src/lib.rs:105
 #, rust-format
 msgid "Can not delete \"{path}\" to trash!"
 msgstr "\"{path}\" nelze přesunout do koše!"
 
-#: crates/dc-vfs/src/lib.rs:105
+#: crates/dc-vfs/src/lib.rs:106
 #, rust-format
 msgid "Cannot read archive {path}"
 msgstr "Nelze přečíst archiv {path}"
 
-#: crates/dc-vfs/src/lib.rs:106
+#: crates/dc-vfs/src/lib.rs:107
 #, rust-format
 msgid "Cannot change {path}, archives are read-only for now"
 msgstr "Nelze změnit {path}, archivy jsou zatím jen pro čtení"

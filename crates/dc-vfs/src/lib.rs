@@ -5,6 +5,7 @@
 //! for now only the local file system implements it.
 
 pub mod archive;
+pub mod gocryptfs;
 mod local;
 pub mod mounts;
 mod vfs;

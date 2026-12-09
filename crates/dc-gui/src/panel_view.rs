@@ -17,7 +17,7 @@ use dc_core::command::{Direction, RangeStep};
 use dc_core::mask::MaskList;
 use dc_core::quick_search::{Pattern, TYPING_TIMEOUT, TypeAhead};
 use dc_core::path_input::{self, Destination};
-use dc_core::places::Places;
+use dc_core::source_bookmarks::SourceBookmarks;
 use dc_core::{Panel, SortColumn, SortDirection, Sorting, format};
 use dc_i18n::{N_, fill, gettext, ngettext, plural_count};
 use dc_vfs::{EntryKind, Vfs};
@@ -83,8 +83,8 @@ pub struct PanelView {
     syncing: Cell<bool>,
     type_ahead: RefCell<TypeAhead>,
     path_listeners: RefCell<Vec<PathListener>>,
-    /// The user's own places, naming directories in the path line.
-    places: RefCell<Option<Rc<Places>>>,
+    /// The source bookmarks, naming directories in the path line.
+    bookmarks: RefCell<Option<Rc<SourceBookmarks>>>,
     /// Told when the item under the cursor may have changed (the quick view).
     cursor_listeners: RefCell<Vec<Box<dyn Fn()>>>,
     /// Scroll position of directories left for a subdirectory, restored
@@ -284,7 +284,7 @@ impl PanelView {
             syncing: Cell::new(false),
             type_ahead: RefCell::new(TypeAhead::default()),
             path_listeners: RefCell::default(),
-            places: RefCell::default(),
+            bookmarks: RefCell::default(),
             cursor_listeners: RefCell::default(),
             scroll_memory: RefCell::default(),
             size_jobs: RefCell::default(),
@@ -301,6 +301,7 @@ impl PanelView {
         view.connect_signals();
         view.connect_rename();
         view.connect_path_edit();
+        view.connect_click_anywhere();
 
         let loaded = view.panel.borrow_mut().load(&*view.source, path, None);
         if let Err(err) = loaded {
@@ -729,6 +730,22 @@ impl PanelView {
         if let Some(callback) = callback {
             callback(self.path_edit.entry.text().to_string(), by_button);
         }
+    }
+
+    /// A click anywhere in the files makes the panel active, also on the
+    /// empty space below the last row, which no row takes: the cursor stays
+    /// where it was (a click on a row moves it there itself).
+    fn connect_click_anywhere(self: &Rc<Self>) {
+        let click = gtk::GestureClick::builder().button(0).build();
+        let weak = Rc::downgrade(self);
+        click.connect_pressed(move |_, _, _, _| {
+            if let Some(view) = weak.upgrade()
+                && !view.has_focus()
+            {
+                view.focus();
+            }
+        });
+        self.views.add_controller(click);
     }
 
     fn connect_path_edit(self: &Rc<Self>) {
@@ -1745,11 +1762,11 @@ impl PanelView {
         }
     }
 
-    /// The user's own places (`places.toml`): a directory they name shows
-    /// by those names in the path line (`Soubory PC1 > Disk D/EU`), the real
-    /// path in its tooltip.
-    pub fn set_places(&self, places: Option<Rc<Places>>) {
-        *self.places.borrow_mut() = places;
+    /// The source bookmarks: a directory they name shows by those names in
+    /// the path line (`Soubory PC1 > Disky > Disk D/EU`), the real path in
+    /// its tooltip.
+    pub fn set_bookmarks(&self, bookmarks: Option<Rc<SourceBookmarks>>) {
+        *self.bookmarks.borrow_mut() = bookmarks;
         self.show_path_line();
     }
 
@@ -1757,7 +1774,7 @@ impl PanelView {
         let panel = self.panel.borrow();
         let path = panel.path();
         let named = (!panel.is_found())
-            .then(|| self.places.borrow().as_ref()?.named_path(path, &glib::home_dir(), |name| std::env::var_os(name)))
+            .then(|| self.bookmarks.borrow().as_ref()?.named_path(path, &glib::home_dir(), |name| std::env::var_os(name)))
             .flatten();
         let label = &self.path_edit.label;
         if panel.is_found() {

@@ -13,12 +13,12 @@ pub mod mask;
 pub mod multi_rename;
 mod panel;
 pub mod path_input;
-pub mod places;
 pub mod preview;
 pub mod program;
 pub mod properties;
 pub mod quick_search;
 mod sort;
+pub mod source_bookmarks;
 pub mod startup;
 
 pub use item::FileItem;

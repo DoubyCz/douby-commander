@@ -13,7 +13,7 @@ the name and the abbreviation DC.
 It follows the theme of [Omarchy](https://omarchy.org/) live: switch the theme and the
 colors change at once, with no setup.
 
-> **Alpha (0.0.30).** Many features are not done yet. Most menu items and toolbar buttons
+> **Alpha (0.0.31).** Many features are not done yet. Most menu items and toolbar buttons
 > are not connected, and there is no settings dialog. Expect rough edges.
 
 ## What works
@@ -66,6 +66,8 @@ the icons view.*
   the panel's directory (`exit` closes it). Shift+F9 opens your own terminal
 - Sorting by clicking the column headers, from the Show menu or with Ctrl+F3 to Ctrl+F6
 - Adjustable panel divider, drive list with free space
+- Source bookmarks before the drives: your own sources, nested like the bookmarks of a
+  browser, network ones mounted on a click, see [docs/source-bookmarks.md](docs/source-bookmarks.md)
 - Command line: `doubycmd PATH` opens the path in the active panel, `doubycmd LEFT RIGHT`
   both panels; `-L`, `-R` and `-P L|R` (active panel) as in the original, `doubycmd --help`
   lists them. A file opens its directory with the cursor on it. With Douby Commander

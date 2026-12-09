@@ -1,12 +1,12 @@
-//! Opening a place from the drive bar in a panel: a drive, an own place of
-//! `places.toml` or one of its links.
+//! Opening a source from the bar above a panel in it: a drive or a source
+//! bookmark (`source-bookmarks.toml`) at any depth.
 //!
 //! Such a place may be a network mount of a computer that is off: the
 //! first access then waits in the kernel (an automount, a soft CIFS mount)
 //! for many seconds and cannot be interrupted. So it is tried in a thread
 //! of its own first, with a loader over the panel saying more the longer it
 //! takes; after [`GIVE_UP`] the user is told it is not available (in their
-//! own words of `places.toml` when given) and the thread is left to finish
+//! own words of the bookmark when given) and the thread is left to finish
 //! in the background, its answer thrown away. The panel lists the directory
 //! only once it answered without an error: a failed answer is not tried
 //! again in the main thread (a dying network mount answers the next access
@@ -20,12 +20,15 @@ use std::rc::{Rc, Weak};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use dc_core::places::Target;
+use dc_core::addons::Feature;
+use dc_core::source_bookmarks::{Target, Vault};
+use dc_vfs::gocryptfs::UnlockError;
 use dc_i18n::{fill, gettext};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::commander::Commander;
+use crate::dialogs;
 
 /// The loader shows only after this: a quick answer must not flash it.
 const SHOW_LOADER: Duration = Duration::from_millis(300);
@@ -35,17 +38,22 @@ const SLOW: Duration = Duration::from_secs(3);
 const INACTIVE: Duration = Duration::from_secs(5);
 /// Not available, the panel stays where it was.
 const GIVE_UP: Duration = Duration::from_secs(10);
+/// An encrypted folder: unlocking has time limits of its own (the network
+/// below it, the program), this only in case a thread hangs past them.
+const GIVE_UP_UNLOCKING: Duration = Duration::from_secs(45);
 const TICK: Duration = Duration::from_millis(100);
 
-/// Where an own place or link leads, and the user's words for when it
-/// cannot be opened.
+/// Where a source bookmark (or a drive) leads, and the user's words for
+/// when it cannot be opened.
 #[derive(Debug, Clone)]
 pub struct Link {
     pub target: Target,
     pub unavailable: Option<Rc<str>>,
+    /// The bookmark's name, for asking about it (a password).
+    pub name: Option<Rc<str>>,
 }
 
-/// Opens places in the panel of one side, with a card over its files: the
+/// Opens sources in the panel of one side, with a card over its files: the
 /// loader while waiting, the failure after.
 #[derive(Debug)]
 pub struct Opener {
@@ -139,6 +147,7 @@ impl Opener {
         let unavailable = link.unavailable.clone();
         let uri = match &link.target {
             Target::Local(path) => return self.open_dir(path.clone(), unavailable),
+            Target::Gocryptfs(vault) => return self.unlock(vault.clone(), link.name.clone(), unavailable, None),
             Target::Uri(uri) => uri.clone(),
         };
         let Some(commander) = self.commander.upgrade() else { return };
@@ -167,6 +176,111 @@ impl Opener {
         });
     }
 
+    /// Unlocks an encrypted folder in a thread, the loader over the panel,
+    /// then shows it; asks for the password when there is no keyfile (again
+    /// after a wrong one).
+    fn unlock(self: &Rc<Self>, vault: Vault, name: Option<Rc<str>>, unavailable: Option<Rc<str>>, password: Option<String>) {
+        let Some(commander) = self.commander.upgrade() else { return };
+        commander.set_active(self.side);
+        commander.panels()[self.side].focus();
+        let generation = self.generation.get() + 1;
+        self.generation.set(generation);
+        self.hide_card();
+
+        let (sender, answer) = mpsc::channel();
+        let worker = vault.clone();
+        let spawned = std::thread::Builder::new().name("dc-unlock".into()).spawn(move || {
+            let _ = sender.send(worker.unlock(password.as_deref()));
+        });
+        let shown = vault.mountpoint.display().to_string();
+        if let Err(error) = spawned {
+            self.show_failure(&fill(&gettext("Cannot open {place}"), &[("place", &shown)]), &error.to_string());
+            return;
+        }
+        let first = fill(&gettext("Unlocking {path}…"), &[("path", &shown)]);
+        let (opener, started) = (Rc::downgrade(self), Instant::now());
+        glib::timeout_add_local(TICK, move || {
+            let Some(opener) = opener.upgrade() else { return glib::ControlFlow::Break };
+            if opener.generation.get() != generation {
+                return glib::ControlFlow::Break;
+            }
+            match answer.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => {}
+                Ok(Ok(path)) => {
+                    opener.open_dir(path, unavailable.clone());
+                    return glib::ControlFlow::Break;
+                }
+                Ok(Err(error)) => {
+                    opener.unlock_failed(&vault, name.clone(), unavailable.clone(), error);
+                    return glib::ControlFlow::Break;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    opener.unlock_failed(&vault, name.clone(), unavailable.clone(), UnlockError::Failed(String::new()));
+                    return glib::ControlFlow::Break;
+                }
+            }
+            let waited = started.elapsed();
+            if waited >= GIVE_UP_UNLOCKING {
+                let detail = fill(&gettext("{path} did not answer in time."), &[("path", &shown)]);
+                opener.unlock_failed(&vault, name.clone(), unavailable.clone(), UnlockError::Unavailable(detail));
+                return glib::ControlFlow::Break;
+            }
+            opener.show_loader(&first, waited);
+            glib::ControlFlow::Continue
+        });
+    }
+
+    /// Why `vault` did not unlock, said on the card; a missing or wrong
+    /// password asks (again), a missing program is offered on the strip.
+    fn unlock_failed(self: &Rc<Self>, vault: &Vault, name: Option<Rc<str>>, unavailable: Option<Rc<str>>, error: UnlockError) {
+        let shown = vault.mountpoint.display().to_string();
+        let cannot = fill(&gettext("Cannot open {place}"), &[("place", &shown)]);
+        let fail = |detail: &str| match unavailable.as_deref() {
+            Some(words) => self.show_failure(words, &format!("{cannot}\n{detail}")),
+            None => self.show_failure(&cannot, detail),
+        };
+        match error {
+            UnlockError::NeedsPassword => self.ask_password(vault, name, unavailable, None),
+            UnlockError::WrongPassword => match &vault.keyfile {
+                Some(keyfile) => {
+                    fail(&fill(&gettext("The password in {path} is wrong."), &[("path", &keyfile.display())]));
+                }
+                None => self.ask_password(vault, name, unavailable, Some(&gettext("Wrong password, try again."))),
+            },
+            UnlockError::Missing(_) => {
+                if let Some(commander) = self.commander.upgrade() {
+                    let feature = Feature::EncryptedFolders;
+                    commander.strip().request(&feature.title(), &feature.add_ons());
+                }
+                self.show_failure(
+                    &gettext("gocryptfs is not installed."),
+                    &gettext("Install it from the strip at the bottom of the window."),
+                );
+            }
+            UnlockError::Unavailable(detail) => {
+                let message =
+                    unavailable.as_deref().map_or_else(|| gettext("The location is not available at the moment."), str::to_owned);
+                self.show_failure(&message, &detail);
+            }
+            UnlockError::Failed(detail) => fail(&detail),
+        }
+    }
+
+    /// The password window for `vault`; cancelling leaves the panel as it was.
+    fn ask_password(self: &Rc<Self>, vault: &Vault, name: Option<Rc<str>>, unavailable: Option<Rc<str>>, error: Option<&str>) {
+        self.hide_card();
+        let Some(commander) = self.commander.upgrade() else { return };
+        let window = commander.panels()[self.side].window();
+        let folder = name.as_deref().map_or_else(|| vault.cipher_dir.display().to_string(), str::to_owned);
+        let message = fill(&gettext("Password of the encrypted folder {name}:"), &[("name", &folder)]);
+        let (opener, vault) = (Rc::downgrade(self), vault.clone());
+        dialogs::ask_password(window.as_ref(), &gettext("Encrypted folder"), &message, error, move |password| {
+            if let (Some(opener), Some(password)) = (opener.upgrade(), password) {
+                opener.unlock(vault, name, unavailable, Some(password));
+            }
+        });
+    }
+
     /// Shows `path` once it answers (see the module); when it cannot be
     /// listed, the user's words (if any) above the error.
     fn open_dir(self: &Rc<Self>, path: PathBuf, unavailable: Option<Rc<str>>) {
@@ -188,6 +302,7 @@ impl Opener {
             return;
         }
         let path_shown = path.display().to_string();
+        let first = fill(&gettext("Opening {path}…"), &[("path", &path_shown)]);
         let (opener, started) = (Rc::downgrade(self), Instant::now());
         glib::timeout_add_local(TICK, move || {
             let Some(opener) = opener.upgrade() else { return glib::ControlFlow::Break };
@@ -219,7 +334,7 @@ impl Opener {
                 opener.show_failure(&message, &detail);
                 return glib::ControlFlow::Break;
             }
-            opener.show_loader(&path, waited);
+            opener.show_loader(&first, waited);
             glib::ControlFlow::Continue
         });
     }
@@ -261,9 +376,9 @@ impl Opener {
         }
     }
 
-    /// The loader for an opening waiting `waited` so far, saying more the
-    /// longer it takes.
-    fn show_loader(&self, path: &Path, waited: Duration) {
+    /// The loader for an opening waiting `waited` so far, `first` at the
+    /// start, saying more the longer it takes.
+    fn show_loader(&self, first: &str, waited: Duration) {
         if waited < SHOW_LOADER {
             return;
         }
@@ -272,7 +387,7 @@ impl Opener {
         } else if waited >= SLOW {
             gettext("It is taking longer than usual…")
         } else {
-            fill(&gettext("Opening {path}…"), &[("path", &path.display())])
+            first.to_owned()
         };
         if self.message.text() != text {
             self.message.set_text(&text);

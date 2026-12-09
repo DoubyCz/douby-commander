@@ -328,7 +328,7 @@ impl AddonsUi {
         let wrong = gettext("Wrong password, try again.");
         let weak = self.this.clone();
         let asking = parent.clone();
-        ask_secret(asking.as_ref(), &message, error, move |password| {
+        dialogs::ask_password(asking.as_ref(), &gettext("Administrator password"), &message, error, move |password| {
             let Some(this) = weak.upgrade() else { return };
             let Some(password) = password else {
                 *this.state.borrow_mut() = State::Idle;
@@ -552,72 +552,6 @@ fn last_line(text: &str) -> &str {
     text.rsplit(['\n', '\r']).map(str::trim).find(|line| !line.is_empty()).unwrap_or_default()
 }
 
-/// The password window: `message` above the field, `error` (a wrong
-/// password) under it; `on_answer` gets the password or `None`.
-fn ask_secret(parent: Option<&gtk::Window>, message: &str, error: Option<&str>, on_answer: impl FnOnce(Option<String>) + 'static) {
-    let dialog =
-        gtk::Window::builder().title(gettext("Administrator password")).modal(true).resizable(false).default_width(440).build();
-    dialog.set_transient_for(parent);
-    let label = gtk::Label::builder().label(message).xalign(0.0).wrap(true).build();
-    let entry = gtk::PasswordEntry::builder().show_peek_icon(true).activates_default(true).hexpand(true).build();
-    let cancel = gtk::Button::with_mnemonic(&dialogs::cancel_label());
-    let ok = gtk::Button::with_mnemonic(&dialogs::ok_label());
-    ok.add_css_class("suggested-action");
-    let buttons = gtk::Box::builder().spacing(8).halign(gtk::Align::End).margin_top(8).build();
-    buttons.append(&cancel);
-    buttons.append(&ok);
-    let content = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(8)
-        .margin_top(14)
-        .margin_bottom(14)
-        .margin_start(14)
-        .margin_end(14)
-        .build();
-    let icon = gtk::Image::builder().icon_name("dialog-password-symbolic").pixel_size(32).halign(gtk::Align::Start).build();
-    content.append(&icon);
-    content.append(&label);
-    content.append(&entry);
-    if let Some(error) = error {
-        content.append(&gtk::Label::builder().label(error).xalign(0.0).css_classes(["error"]).build());
-    }
-    content.append(&buttons);
-    dialog.set_child(Some(&content));
-    dialog.set_default_widget(Some(&ok));
-    dialogs::close_on_escape(&dialog);
-
-    let on_answer = Rc::new(RefCell::new(Some(on_answer)));
-    let answer = move |password: Option<String>| {
-        if let Some(on_answer) = on_answer.borrow_mut().take() {
-            on_answer(password);
-        }
-    };
-    let answered = answer.clone();
-    ok.connect_clicked(glib::clone!(
-        #[weak]
-        dialog,
-        #[weak]
-        entry,
-        move |_| {
-            let password = entry.text().to_string();
-            entry.set_text("");
-            answered(Some(password));
-            dialog.close();
-        }
-    ));
-    cancel.connect_clicked(glib::clone!(
-        #[weak]
-        dialog,
-        move |_| dialog.close()
-    ));
-    // Closed in any other way: cancelled (after OK nothing more happens).
-    dialog.connect_close_request(move |_| {
-        answer(None);
-        glib::Propagation::Proceed
-    });
-    dialog.present();
-    entry.grab_focus();
-}
 
 /// The strip at the bottom of a window: what the functions of the window
 /// would like to have, and how an installation goes.

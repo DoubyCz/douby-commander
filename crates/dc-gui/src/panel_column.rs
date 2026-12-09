@@ -1,8 +1,9 @@
 //! Everything above one file panel, as in the original:
 //!
-//! 1. drive bar (`dskLeft` / `dskRight`): the user's own places
-//!    (`places.toml`, not in the original), then a button per mounted file
-//!    system, the ones holding the current directory highlighted,
+//! 1. drive bar (`dskLeft` / `dskRight`): the source bookmarks
+//!    (`source-bookmarks.toml`, not in the original), then a button per
+//!    mounted file system, the ones holding the current directory
+//!    highlighted,
 //! 2. header: drive menu button, free space, and the buttons `*` (directory
 //!    hotlist), `/`, `..`, `~` and `<` / `>` (the other panel's directory),
 //! 3. tabs (`nbLeft` / `nbRight`): for now the single tab of the panel.
@@ -16,7 +17,7 @@ use std::rc::Rc;
 use dc_core::command::Command;
 use dc_core::format;
 use dc_i18n::{fill, gettext};
-use dc_core::places::{Place, Places, PlacesError, Target};
+use dc_core::source_bookmarks::{Bookmark, BookmarksError, SourceBookmarks, Target};
 use dc_vfs::mounts::{self, DriveKind, MountPoint};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -24,13 +25,13 @@ use gtk::{gdk, gio, glib};
 use crate::commander::Commander;
 use crate::dialogs;
 use crate::opener::{Link, Opener};
-use crate::own_places::OwnPlaces;
 use crate::panel_view;
+use crate::source_bookmarks::BookmarksFile;
 use crate::texts;
 use crate::wrap_layout::WrapLayout;
 
 /// Builds the column of panel `side` (0 left, 1 right) around its view.
-pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], places: &OwnPlaces) -> gtk::Box {
+pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], bookmarks: &BookmarksFile) -> gtk::Box {
     let panel = Rc::clone(&commander.panels()[side]);
     let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
@@ -52,12 +53,12 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], plac
     column.add_controller(panel_drop_target(commander, side, &column));
 
     let (weak, named) = (Rc::downgrade(&drive_bar), Rc::downgrade(&panel));
-    places.connect_changed(move |places| {
+    bookmarks.connect_changed(move |bookmarks| {
         if let Some(bar) = weak.upgrade() {
-            bar.fill(places);
+            bar.fill(bookmarks);
         }
         if let Some(panel) = named.upgrade() {
-            panel.set_places(places.as_ref().ok().map(|places| Rc::new(places.clone())));
+            panel.set_bookmarks(bookmarks.as_ref().ok().map(|bookmarks| Rc::new(bookmarks.clone())));
         }
     });
     let view = Rc::downgrade(&panel);
@@ -110,15 +111,16 @@ fn panel_drop_target(commander: &Rc<Commander>, side: usize, column: &gtk::Box) 
     target
 }
 
-/// The bar of drives, after the user's own places (`places.toml`), which
-/// are bold in the accent; drives hidden there, or mounted where an own
-/// place leads, are left out (the drive menu of the header keeps them). More lines when they do not fit, as in
-/// the original.
+/// The bar of drives, after the source bookmarks (`source-bookmarks.toml`),
+/// which are bold in the accent; drives hidden there, or mounted where a
+/// bookmark leads, are left out (the drive menu of the header keeps them).
+/// More lines when they do not fit, as in the original.
 struct DriveBar {
     widget: gtk::Box,
     opener: Rc<Opener>,
     drives: Vec<MountPoint>,
-    /// The own places with every local directory they lead to (items too).
+    /// The bookmarks of the bar itself, each with every local directory it
+    /// and the bookmarks in it lead to.
     own: RefCell<Vec<(Vec<PathBuf>, gtk::Widget)>>,
     drive_buttons: RefCell<Vec<(PathBuf, gtk::Widget)>>,
     /// The panel's directory, for highlighting again after a new filling.
@@ -139,28 +141,29 @@ impl DriveBar {
         })
     }
 
-    /// The own places, then the drives; a broken file as a warning button
+    /// The bookmarks, then the drives; a broken file as a warning button
     /// in front of the drives.
-    fn fill(&self, places: &Result<Places, PlacesError>) {
+    fn fill(&self, bookmarks: &Result<SourceBookmarks, BookmarksError>) {
         while let Some(child) = self.widget.first_child() {
             self.widget.remove(&child);
         }
         let mut own = Vec::new();
-        // Hidden by the list, or standing in the bar as an own place already.
-        let own_dirs = places.as_ref().map(|places| places.own_dirs(&glib::home_dir(), |name| std::env::var_os(name)));
+        // Hidden by the list, or standing in the bar as a bookmark already.
+        let own_dirs = bookmarks.as_ref().map(|bookmarks| bookmarks.own_dirs(&glib::home_dir(), |name| std::env::var_os(name)));
         let hidden = |drive: &MountPoint| {
-            places.as_ref().is_ok_and(|places| places.hides_drive(&drive.path, &drive.display_name()))
+            bookmarks.as_ref().is_ok_and(|bookmarks| bookmarks.hides_source(&drive.path, &drive.display_name()))
                 || own_dirs.as_ref().is_ok_and(|dirs| dirs.contains(&drive.path))
         };
-        match places {
-            Ok(places) => {
-                for place in &places.list {
-                    let (button, paths) = own_place_button(&self.opener, place);
+        match bookmarks {
+            Ok(bookmarks) => {
+                for bookmark in &bookmarks.list {
+                    let mut paths = Vec::new();
+                    let button = bookmark_widget(&self.opener, bookmark, None, &[], &mut paths);
                     self.widget.append(&button);
                     own.push((paths, button));
                 }
             }
-            Err(error) => self.widget.append(&places_error_button(error)),
+            Err(error) => self.widget.append(&bookmarks_error_button(error)),
         }
         let mut drive_buttons = Vec::new();
         for drive in self.drives.iter().filter(|drive| !hidden(drive)) {
@@ -174,14 +177,14 @@ impl DriveBar {
         self.highlight(&path);
     }
 
-    /// The drive holding `path` and the own place leading the deepest into
-    /// it, each highlighted.
+    /// The drive holding `path` and the bookmark of the bar leading the
+    /// deepest into it (itself or one in it), each highlighted.
     fn highlight(&self, path: &Path) {
         path.clone_into(&mut self.path.borrow_mut());
         let own = self.own.borrow();
-        let place = deepest(own.iter().map(|(paths, _)| paths.as_slice()), path);
+        let bookmark = deepest(own.iter().map(|(paths, _)| paths.as_slice()), path);
         for (index, (_, button)) in own.iter().enumerate() {
-            set_current(button, Some(index) == place);
+            set_current(button, Some(index) == bookmark);
         }
         let drives = self.drive_buttons.borrow();
         let drive = deepest(drives.iter().map(|(drive, _)| std::slice::from_ref(drive)), path);
@@ -199,39 +202,50 @@ fn set_current(button: &gtk::Widget, current: bool) {
     }
 }
 
-/// The button of an own place: a click leads to its path, the arrow opens
-/// its items. Also every local directory it leads to.
-fn own_place_button(opener: &Rc<Opener>, place: &Place) -> (gtk::Widget, Vec<PathBuf>) {
-    let target = place.path.as_deref().and_then(config_target);
-    let content = place_content(&place.name, place.icon.as_deref(), target.as_ref());
-    let mut paths: Vec<PathBuf> = local_path(target.as_ref()).into_iter().collect();
-    let unavailable: Option<Rc<str>> = place.unavailable.as_deref().map(Rc::from);
-    let widget: gtk::Widget = if place.items.is_empty() {
-        target_button(opener, &content, target.map(|target| Link { target, unavailable })).upcast()
+/// The button of `bookmark`: a click leads to its path, the arrow opens
+/// the bookmarks in it, nested menus to any depth. `inherited` is the text
+/// for "cannot be opened" from above, `menus` the menus it lies in (all
+/// close on a click), from the bar. Every local directory it and the
+/// bookmarks in it lead to goes into `paths`.
+fn bookmark_widget(
+    opener: &Rc<Opener>,
+    bookmark: &Bookmark,
+    inherited: Option<&str>,
+    menus: &[glib::WeakRef<gtk::Popover>],
+    paths: &mut Vec<PathBuf>,
+) -> gtk::Widget {
+    let target = bookmark.target(&glib::home_dir(), |name| std::env::var_os(name));
+    paths.extend(target.as_ref().and_then(Target::local_dir).map(Path::to_path_buf));
+    let content = bookmark_content(&bookmark.name, bookmark.icon.as_deref(), target.as_ref());
+    let unavailable = bookmark.unavailable_or(inherited);
+    let link = target.map(|target| Link { target, unavailable: unavailable.map(Rc::from), name: Some(Rc::from(bookmark.name.as_str())) });
+    let in_menu = !menus.is_empty();
+    let widget: gtk::Widget = if bookmark.children.is_empty() {
+        let button = target_button(opener, &content, link);
+        close_on_click(&button, menus);
+        button.upcast()
     } else {
         let menu = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let popover = gtk::Popover::builder().child(&menu).build();
-        for item in &place.items {
-            let target = config_target(&item.path);
-            paths.extend(local_path(target.as_ref()));
-            let content = place_content(&item.name, item.icon.as_deref(), target.as_ref());
-            let unavailable = place.unavailable_of(item).map(Rc::from);
-            let button = target_button(opener, &content, target.map(|target| Link { target, unavailable }));
-            button.add_css_class("dc-own-place");
-            close_on_click(&button, &popover);
-            menu.append(&button);
+        let mut inner = menus.to_vec();
+        inner.push(popover.downgrade());
+        for child in &bookmark.children {
+            menu.append(&bookmark_widget(opener, child, unavailable, &inner, paths));
         }
-        if let Some(target) = target {
-            let link = Link { target, unavailable };
+        // In a menu the bookmarks in it open beside it, as in a browser.
+        let direction = if in_menu { gtk::ArrowType::Right } else { gtk::ArrowType::Down };
+        if let Some(link) = link {
             let button = adw::SplitButton::builder()
                 .child(&content)
                 .popover(&popover)
+                .direction(direction)
                 .focusable(false)
                 .focus_on_click(false)
                 .tooltip_text(target_tooltip(&link.target))
                 .build();
-            let opener = Rc::downgrade(opener);
+            let (opener, menus) = (Rc::downgrade(opener), menus.to_vec());
             button.connect_clicked(move |_| {
+                pop_down(&menus);
                 if let Some(opener) = opener.upgrade() {
                     opener.open_link(&link);
                 }
@@ -241,6 +255,7 @@ fn own_place_button(opener: &Rc<Opener>, place: &Place) -> (gtk::Widget, Vec<Pat
             gtk::MenuButton::builder()
                 .child(&content)
                 .popover(&popover)
+                .direction(direction)
                 .focusable(false)
                 .focus_on_click(false)
                 .build()
@@ -248,26 +263,15 @@ fn own_place_button(opener: &Rc<Opener>, place: &Place) -> (gtk::Widget, Vec<Pat
         }
     };
     widget.add_css_class("flat");
-    widget.add_css_class("dc-own-place");
-    (widget, paths)
+    widget.add_css_class("dc-source-bookmark");
+    widget
 }
 
-/// What a path of `places.toml` leads to, in the user's environment.
-fn config_target(text: &str) -> Option<Target> {
-    Target::parse(text, &glib::home_dir(), |name| std::env::var_os(name))
-}
-
-fn local_path(target: Option<&Target>) -> Option<PathBuf> {
-    match target {
-        Some(Target::Local(path)) => Some(path.clone()),
-        _ => None,
-    }
-}
-
-/// Icon and name of an own place.
-fn place_content(name: &str, icon: Option<&str>, target: Option<&Target>) -> gtk::Box {
+/// Icon and name of a bookmark.
+fn bookmark_content(name: &str, icon: Option<&str>, target: Option<&Target>) -> gtk::Box {
     let icon = icon.unwrap_or(match target {
         Some(Target::Uri(_)) => "folder-remote",
+        Some(Target::Gocryptfs(_)) => "channel-secure-symbolic",
         Some(Target::Local(path)) if *path == glib::home_dir() => "user-home",
         _ => "folder",
     });
@@ -281,6 +285,10 @@ fn target_tooltip(target: &Target) -> String {
     match target {
         Target::Local(path) => path.display().to_string(),
         Target::Uri(uri) => uri.clone(),
+        Target::Gocryptfs(vault) => fill(
+            &gettext("{path} (encrypted folder {encrypted})"),
+            &[("path", &vault.mountpoint.display()), ("encrypted", &vault.cipher_dir.display())],
+        ),
     }
 }
 
@@ -303,18 +311,25 @@ fn target_button(opener: &Rc<Opener>, content: &gtk::Box, link: Option<Link>) ->
     button
 }
 
-fn close_on_click(button: &gtk::Button, popover: &gtk::Popover) {
-    let popover = popover.downgrade();
-    button.connect_clicked(move |_| {
-        if let Some(popover) = popover.upgrade() {
-            popover.popdown();
-        }
-    });
+/// A click on `button` closes `menus`, the menus it lies in.
+fn close_on_click(button: &gtk::Button, menus: &[glib::WeakRef<gtk::Popover>]) {
+    if menus.is_empty() {
+        return;
+    }
+    let menus = menus.to_vec();
+    button.connect_clicked(move |_| pop_down(&menus));
 }
 
-/// `places.toml` cannot be used: a warning in the bar, the reason in its
-/// tooltip and on a click.
-fn places_error_button(error: &PlacesError) -> gtk::Button {
+/// Closes `menus`, the innermost first.
+fn pop_down(menus: &[glib::WeakRef<gtk::Popover>]) {
+    for popover in menus.iter().rev().filter_map(glib::WeakRef::upgrade) {
+        popover.popdown();
+    }
+}
+
+/// `source-bookmarks.toml` cannot be used: a warning in the bar, the reason
+/// in its tooltip and on a click.
+fn bookmarks_error_button(error: &BookmarksError) -> gtk::Button {
     let (message, reason) = (error.to_string(), error.reason.clone());
     let button = gtk::Button::builder()
         .icon_name("dialog-warning")
@@ -352,7 +367,7 @@ fn drive_button(opener: &Rc<Opener>, drive: &MountPoint, flat: bool) -> gtk::But
     let (opener, path) = (Rc::downgrade(opener), drive.path.clone());
     button.connect_clicked(move |_| {
         if let Some(opener) = opener.upgrade() {
-            opener.open_link(&Link { target: Target::Local(path.clone()), unavailable: None });
+            opener.open_link(&Link { target: Target::Local(path.clone()), unavailable: None, name: None });
         }
     });
     button

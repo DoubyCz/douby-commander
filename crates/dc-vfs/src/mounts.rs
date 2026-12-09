@@ -52,6 +52,18 @@ pub fn mount_points() -> Vec<MountPoint> {
     mounts
 }
 
+/// Whether something is mounted exactly at `path` (of any type, shown in
+/// the bar or not). Reads only the table of mounts: it never touches `path`,
+/// which may hang on a dead network mount.
+#[must_use]
+pub fn is_mount_point(path: &Path) -> bool {
+    mounted_at(&fs::read_to_string("/proc/self/mounts").unwrap_or_default(), path)
+}
+
+fn mounted_at(table: &str, path: &Path) -> bool {
+    table.lines().filter_map(|line| line.split_whitespace().nth(1)).any(|dir| Path::new(&unescape(dir)) == path)
+}
+
 /// A systemd automount shows as `autofs` until first used; its real device
 /// and type are in fstab (the original reads fstab as well).
 fn resolve_automounts(mounts: &mut [MountPoint], fstab: &[MountPoint]) {
@@ -236,5 +248,13 @@ portal /run/user/1000/doc fuse.portal rw 0 0
         let space = free_space(Path::new("/")).unwrap();
         assert!(space.total > 0 && space.free <= space.total);
         assert!(free_space(Path::new("/does/not/exist")).is_none());
+    }
+
+    #[test]
+    fn mount_point_exactly() {
+        assert!(mounted_at(SAMPLE, Path::new("/run/media/jirka/USB DISK")));
+        assert!(mounted_at(SAMPLE, Path::new("/proc")));
+        assert!(!mounted_at(SAMPLE, Path::new("/run/media/jirka")));
+        assert!(!mounted_at(SAMPLE, Path::new("/run/media/jirka/USB")));
     }
 }

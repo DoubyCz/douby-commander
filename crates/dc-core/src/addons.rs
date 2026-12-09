@@ -32,16 +32,19 @@ pub enum Feature {
     QuickView,
     /// Alt+F7 with "Text of documents".
     DocumentText,
+    /// Source bookmarks of encrypted folders.
+    EncryptedFolders,
 }
 
 impl Feature {
-    pub const ALL: [Self; 2] = [Self::QuickView, Self::DocumentText];
+    pub const ALL: [Self; 3] = [Self::QuickView, Self::DocumentText, Self::EncryptedFolders];
 
     #[must_use]
     pub fn title(self) -> String {
         match self {
             Self::QuickView => gettext("Quick view (F3)"),
             Self::DocumentText => gettext("Find files: text of documents"),
+            Self::EncryptedFolders => gettext("Source bookmarks: encrypted folders"),
         }
     }
 
@@ -67,6 +70,9 @@ impl Feature {
                 add_ons
             }
             Self::DocumentText => DOCUMENT_TOOLS.iter().map(|tool| hint(tool, tool_adds(tool))).collect(),
+            Self::EncryptedFolders => {
+                vec![hint(dc_vfs::gocryptfs::PROGRAM, gettext("encrypted folders of gocryptfs unlocked from the bar above a panel"))]
+            }
         }
     }
 }
@@ -143,6 +149,7 @@ impl Distribution {
             ("pandoc", Self::Arch) => "pandoc-cli",
             ("pandoc", _) => "pandoc",
             ("nvim", _) => "neovim",
+            ("gocryptfs", _) => "gocryptfs",
             _ => return None,
         })
     }

@@ -9,11 +9,9 @@ license.workspace = true
 [dependencies]
 compress-tools.workspace = true
 dc-i18n.workspace = true
-rustix.workspace = true
-trash.workspace = true
-
-[dev-dependencies]
+rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
+trash.workspace = true
 
 [lints]
 workspace = true

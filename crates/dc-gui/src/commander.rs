@@ -39,6 +39,8 @@ pub struct Commander {
     settings: Settings,
     operations: Rc<OperationsUi>,
     addons: Rc<AddonsUi>,
+    /// The strip of add-ons at the bottom of the window.
+    strip: Rc<Strip>,
     /// Set by the window once the panels are laid out.
     splitter: OnceCell<Rc<Splitter>>,
     quick_view: Rc<QuickView>,
@@ -97,7 +99,8 @@ impl Commander {
             keymap,
             settings,
             operations,
-            quick_view: QuickView::new(strip),
+            quick_view: QuickView::new(Rc::clone(&strip)),
+            strip,
             addons,
             splitter: OnceCell::new(),
             quick_view_side: Cell::new(None),
@@ -136,6 +139,11 @@ impl Commander {
 
     pub fn panels(&self) -> &[Rc<PanelView>; 2] {
         &self.panels
+    }
+
+    /// The strip of add-ons of the main window.
+    pub fn strip(&self) -> &Strip {
+        &self.strip
     }
 
     pub fn keymap(&self) -> &Keymap {
