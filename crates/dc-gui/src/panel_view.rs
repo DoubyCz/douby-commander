@@ -18,20 +18,22 @@ use dc_core::mask::MaskList;
 use dc_core::quick_search::{Pattern, TYPING_TIMEOUT, TypeAhead};
 use dc_core::path_input::{self, Destination};
 use dc_core::source_bookmarks::SourceBookmarks;
-use dc_core::{Panel, SortColumn, SortDirection, Sorting, format};
+use dc_core::{EntryUpdate, Panel, SortColumn, SortDirection, Sorting, format};
 use dc_i18n::{N_, fill, gettext, ngettext, plural_count};
+use dc_vfs::watch::WatchEvent;
 use dc_vfs::{EntryKind, Vfs};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use jiff::tz::TimeZone;
 
 use crate::dialogs;
-use crate::file_row::FileRow;
+use crate::file_row::{FileRow, Glow};
 use crate::panel_terminal::PanelTerminal;
 use crate::pixels::Pixels;
 use crate::quick_view::Subject;
 use crate::path_edit::PathEdit;
 use crate::rename_edit::RenameEdit;
+use crate::watcher::{Batch, Watcher};
 
 /// Sort key, column id, title (translated when the columns are built).
 const COLUMNS: [(SortColumn, &str, &str); 5] = [
@@ -102,8 +104,36 @@ pub struct PanelView {
     dropped: RefCell<Option<Rc<Dropped>>>,
     /// A drag of this panel's items is on its way.
     dragging: Cell<bool>,
+    /// Tells the changes on disk of the directory shown.
+    watcher: Rc<Watcher>,
+    /// The directory watched for this panel: the one shown, unless it is
+    /// in an archive, a search result, or cannot be watched.
+    watched: RefCell<Option<PathBuf>>,
+    /// Items lit up by a change on disk.
+    glows: RefCell<Glows>,
     this: Weak<Self>,
 }
+
+/// Items of the shown directory lit up by a change on disk, by name: rows
+/// are made anew by a reload, the light stays with the name. The look
+/// (fading, pulsing) is a CSS animation, run by GTK; the program only
+/// switches the states, checked every [`GLOW_TICK`] while any is lit.
+#[derive(Debug, Default)]
+struct Glows {
+    dir: PathBuf,
+    lit: HashMap<OsString, (Glow, Instant)>,
+    ticking: bool,
+}
+
+/// How long a changed item stays lit: the fading of `.dc-changed`.
+const CHANGED_GLOW: Duration = Duration::from_millis(1200);
+/// A file not written to for this long is no longer being written, even
+/// when it stays open (a log): it stops pulsing.
+const WRITING_QUIET: Duration = Duration::from_millis(1500);
+const GLOW_TICK: Duration = Duration::from_millis(250);
+/// More names than this changed at once: the directory is listed again as
+/// a whole, without lighting anything (a sea of lights says nothing).
+const MANY_CHANGES: usize = 200;
 
 /// Files dropped on the panel, the directory they go into, and whether
 /// Shift was held (moving, F6) or not (copying, F5).
@@ -209,7 +239,7 @@ const LIST_COLUMN_REM: f64 = 20.0;
 impl PanelView {
     /// `source` is shared by both panels: an archive open in both is
     /// listed once.
-    pub fn new(path: PathBuf, source: Arc<Vfs>) -> Rc<Self> {
+    pub fn new(path: PathBuf, source: Arc<Vfs>, watcher: Rc<Watcher>) -> Rc<Self> {
         let store = gio::ListStore::new::<FileRow>();
         let selection = gtk::SingleSelection::builder().model(&store).autoselect(true).build();
         let column_view = gtk::ColumnView::builder().model(&selection).reorderable(false).build();
@@ -293,8 +323,12 @@ impl PanelView {
             focus_enter: RefCell::default(),
             dropped: RefCell::default(),
             dragging: Cell::new(false),
+            watcher,
+            watched: RefCell::default(),
+            glows: RefCell::default(),
             this: this.clone(),
         });
+        view.watcher.add_panel(Rc::downgrade(&view));
         view.setup_columns();
         view.setup_list_view(&list);
         view.setup_icon_view();
@@ -1240,11 +1274,18 @@ impl PanelView {
                     label.set_ellipsize(gtk::pango::EllipsizeMode::End);
                     label.set_width_chars(18);
                 }
-                if numeric {
-                    // Follows the row: a directory's size appears once calculated.
+                // Follows the row: a directory's size appears once calculated,
+                // a file changed on disk shows its new size, time, permissions.
+                let property = match sort_column {
+                    SortColumn::Size => Some("size-text"),
+                    SortColumn::Modified => Some("modified-text"),
+                    SortColumn::Attributes => Some("attributes-text"),
+                    SortColumn::Name | SortColumn::Extension => None,
+                };
+                if let Some(property) = property {
                     list_item
                         .property_expression("item")
-                        .chain_property::<FileRow>("size-text")
+                        .chain_property::<FileRow>(property)
                         .bind(&label, "label", Some(list_item));
                 }
                 setup_cell(&this, list_item, &label);
@@ -1257,10 +1298,8 @@ impl PanelView {
                 match sort_column {
                     SortColumn::Name => label.set_text(&texts.name),
                     SortColumn::Extension => label.set_text(&texts.extension),
-                    // Bound to the row's `size-text` in setup.
-                    SortColumn::Size => {}
-                    SortColumn::Modified => label.set_text(&texts.modified),
-                    SortColumn::Attributes => label.set_text(&texts.attributes),
+                    // Bound to the row's properties in setup.
+                    SortColumn::Size | SortColumn::Modified | SortColumn::Attributes => {}
                 }
                 // Directory names in bold. Pango attributes, not a CSS class:
                 // the classes of the label follow the mark (see setup).
@@ -1398,7 +1437,7 @@ impl PanelView {
                 .chain_property::<FileRow>("thumbnail")
                 .chain_closure::<bool>(glib::closure!(|_: Option<glib::Object>, t: Option<gdk::Texture>| t.is_none()))
                 .bind(&icon, "visible", Some(list_item));
-            setup_cell_with(&this, list_item, &label, cell.upcast_ref());
+            setup_cell_with(&this, list_item, cell.upcast_ref());
         });
         let this = self.this.clone();
         factory.connect_bind(move |_, object| {
@@ -1725,6 +1764,12 @@ impl PanelView {
         // Previews made already stay with their rows (sorting, marks).
         let thumbnails = self.thumbnails.borrow();
         let same_dir = thumbnails.dir == panel.path();
+        // Lights stay with their names in the same directory.
+        let mut glows = self.glows.borrow_mut();
+        if glows.dir != panel.path() {
+            panel.path().clone_into(&mut glows.dir);
+            glows.lit.clear();
+        }
         let rows: Vec<FileRow> = panel
             .items()
             .iter()
@@ -1733,17 +1778,23 @@ impl PanelView {
                 if same_dir && let Some(texture) = thumbnails.ready.get(&item.entry().name) {
                     row.set_thumbnail(Some(texture));
                 }
+                if let Some(&(glow, _)) = glows.lit.get(&item.entry().name) {
+                    row.set_glow(glow);
+                }
                 row
             })
             .collect();
         drop(thumbnails);
+        drop(glows);
 
         self.syncing.set(true);
         self.store.splice(0, self.store.n_items(), &rows);
         self.syncing.set(false);
 
         let path = panel.path().to_owned();
+        let watchable = !panel.is_found() && self.source.archive_of(&path).is_none();
         drop(panel);
+        self.watch(watchable.then(|| path.clone()));
         self.show_path_line();
         self.update_status();
         self.update_list_headers();
@@ -2041,19 +2092,167 @@ impl PanelView {
             Err(err) => self.show_error(&err),
         }
     }
+
+    /// Watches `dir` for this panel instead of what it watched before;
+    /// `None` watches nothing.
+    fn watch(&self, dir: Option<PathBuf>) {
+        if *self.watched.borrow() == dir {
+            return;
+        }
+        if let Some(old) = self.watched.take() {
+            self.watcher.unwatch(&old);
+        }
+        *self.watched.borrow_mut() = dir.filter(|dir| self.watcher.watch(dir));
+    }
+
+    /// Shows what changed on disk in the watched directory (see
+    /// `watcher.rs`); `events` are of all watched directories. The rows
+    /// of the names touched are listed again, one by one, the rest stays.
+    pub fn apply_changes(&self, events: &[WatchEvent]) {
+        let Some(dir) = self.watched.borrow().clone() else { return };
+        let Batch { names, glows, renames, relist } = Batch::of(events, &dir);
+        if relist || names.len() > MANY_CHANGES {
+            // Gone: off to the nearest parent, watched instead.
+            self.reload_or_leave();
+            return;
+        }
+        if names.is_empty() {
+            return;
+        }
+
+        let had_focus = self.has_focus();
+        let tz = &self.tz;
+        let mut panel = self.panel.borrow_mut();
+        let cursor_name = panel.current_item().map(|item| item.entry().name.clone());
+        let mut cursor_updated = false;
+        let mut stale_thumbnails = Vec::new();
+        self.syncing.set(true);
+        for &name in &names {
+            match panel.update_entry(&*self.source, name) {
+                EntryUpdate::Unchanged => {}
+                EntryUpdate::Inserted(index) => self.store.insert(position(index), &FileRow::new(&panel.items()[index], tz)),
+                EntryUpdate::Updated(index) => {
+                    if let Some(row) = self.store.item(position(index)).and_downcast::<FileRow>() {
+                        row.update(&panel.items()[index], tz);
+                        if row.thumbnail().is_some() && glows.get(name) != Some(&Glow::Writing) {
+                            stale_thumbnails.push((row, name.to_owned()));
+                        }
+                    }
+                    cursor_updated |= index == panel.cursor();
+                }
+                EntryUpdate::Removed(index) => self.store.remove(position(index)),
+                EntryUpdate::Moved { from, to } => {
+                    self.store.remove(position(from));
+                    self.store.insert(position(to), &FileRow::new(&panel.items()[to], tz));
+                }
+            }
+        }
+        // Renamed by someone else: the cursor goes along, as in the original.
+        for (from, to) in renames {
+            if cursor_name.as_deref() == Some(from)
+                && let Some(index) = panel.position_of(to)
+            {
+                panel.set_cursor(index);
+            }
+        }
+        // The list moved its highlight along with the rows, or off a gone one.
+        let cursor = position(panel.cursor());
+        if self.selection.selected() != cursor {
+            self.selection.set_selected(cursor);
+        }
+        self.syncing.set(false);
+        let cursor_writing =
+            panel.current_item().is_some_and(|item| glows.get(item.entry().name.as_os_str()) == Some(&Glow::Writing));
+        drop(panel);
+
+        // A preview of an image that changed is made again.
+        for (row, name) in stale_thumbnails {
+            row.set_thumbnail(None::<gdk::Texture>);
+            let mut thumbnails = self.thumbnails.borrow_mut();
+            thumbnails.ready.remove(&name);
+            thumbnails.requested.remove(&name);
+            drop(thumbnails);
+            if self.mode.get() == ViewMode::Icons {
+                self.request_thumbnail(name);
+            }
+        }
+        for (name, glow) in glows {
+            self.light(name, glow);
+        }
+        if had_focus && !self.has_focus() {
+            self.focus();
+        }
+        self.update_status();
+        // The quick view shows the file again, once it is written.
+        if cursor_updated && !cursor_writing {
+            for callback in self.cursor_listeners.borrow().iter() {
+                callback();
+            }
+        }
+    }
+
+    /// Lights the row of `name` up: [`Glow::Changed`] fades, [`Glow::Writing`]
+    /// pulses until no more writing comes for [`WRITING_QUIET`].
+    fn light(&self, name: &OsStr, glow: Glow) {
+        let Some(index) = self.panel.borrow().position_of(name) else { return };
+        let until = Instant::now() + if glow == Glow::Writing { WRITING_QUIET } else { CHANGED_GLOW };
+        self.glows.borrow_mut().lit.insert(name.to_owned(), (glow, until));
+        if let Some(row) = self.store.item(position(index)).and_downcast::<FileRow>() {
+            row.set_glow(glow);
+        }
+        self.tick_glows();
+    }
+
+    /// Puts out what has shone long enough (writing over: one more fading),
+    /// and checks again while anything is lit.
+    fn tick_glows(&self) {
+        let mut glows = self.glows.borrow_mut();
+        if glows.ticking {
+            return;
+        }
+        glows.ticking = true;
+        drop(glows);
+        let this = self.this.clone();
+        glib::timeout_add_local(GLOW_TICK, move || {
+            let Some(view) = this.upgrade() else { return glib::ControlFlow::Break };
+            let now = Instant::now();
+            let mut changes = Vec::new();
+            let mut glows = view.glows.borrow_mut();
+            glows.lit.retain(|name, (glow, until)| {
+                if *until > now {
+                    return true;
+                }
+                let next = if *glow == Glow::Writing { Glow::Changed } else { Glow::None };
+                changes.push((name.clone(), next));
+                *glow = next;
+                *until = now + CHANGED_GLOW;
+                next != Glow::None
+            });
+            glows.ticking = !glows.lit.is_empty();
+            let ticking = glows.ticking;
+            drop(glows);
+            for (name, glow) in changes {
+                let index = view.panel.borrow().position_of(&name);
+                if let Some(row) = index.and_then(|index| view.store.item(position(index))).and_downcast::<FileRow>() {
+                    row.set_glow(glow);
+                }
+            }
+            if ticking { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
+        });
+    }
 }
 
 /// What every cell showing a row does, in both views: Ctrl+click and
 /// Shift+click mark files (the cell handles them before the row does,
-/// which would otherwise just move the cursor), and the label follows
-/// `marked` of whatever row it currently shows, so a changed mark restyles
-/// it without rebinding.
+/// which would otherwise just move the cursor), and the cell follows
+/// `marked`, `changed` and `writing` of whatever row it currently shows, so
+/// a changed mark or a change on disk restyles it without rebinding.
 fn setup_cell(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gtk::Label) {
-    setup_cell_with(view, list_item, label, label.upcast_ref());
+    setup_cell_with(view, list_item, label.upcast_ref());
 }
 
-/// As [`setup_cell`] for a cell whose `child` holds the `label` and more.
-fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gtk::Label, child: &gtk::Widget) {
+/// As [`setup_cell`] for a cell whose `child` holds a label and more.
+fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gtk::Widget) {
     add_drag_and_drop(view, list_item, child);
     let click = gtk::GestureClick::new();
     let (view, item) = (view.clone(), list_item.downgrade());
@@ -2071,13 +2270,28 @@ fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gt
     });
     child.add_controller(click);
 
-    list_item
-        .property_expression("item")
-        .chain_property::<FileRow>("marked")
-        .chain_closure::<Vec<String>>(glib::closure!(|_: Option<glib::Object>, marked: bool| {
-            if marked { vec!["dc-marked".to_owned()] } else { Vec::new() }
-        }))
-        .bind(label, "css-classes", Some(list_item));
+    // On the whole cell (in the icons view the icon too), the label
+    // inherits the color of a mark.
+    let item = list_item.property_expression("item");
+    let marked = item.chain_property::<FileRow>("marked");
+    let changed = item.chain_property::<FileRow>("changed");
+    let writing = item.chain_property::<FileRow>("writing");
+    gtk::ClosureExpression::new::<Vec<String>>(
+        [marked.upcast(), changed.upcast(), writing.upcast()],
+        glib::closure!(|_: Option<glib::Object>, marked: bool, changed: bool, writing: bool| {
+            let mut classes = Vec::new();
+            if marked {
+                classes.push("dc-marked".to_owned());
+            }
+            if writing {
+                classes.push("dc-writing".to_owned());
+            } else if changed {
+                classes.push("dc-changed".to_owned());
+            }
+            classes
+        }),
+    )
+    .bind(child, "css-classes", Some(list_item));
 
     list_item.set_child(Some(child));
 }

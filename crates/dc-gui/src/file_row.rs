@@ -1,7 +1,9 @@
 //! List model item of a panel row.
 //!
-//! Texts are fixed for the lifetime of the row; `marked` and `size-text`
-//! are `GObject` properties, so cells bound to them update themselves.
+//! Texts of the name are fixed for the lifetime of the row. What a change
+//! on disk or a calculation can alter (`size-text`, `modified-text`,
+//! `attributes-text`), the mark and the glow of a change are `GObject`
+//! properties, so cells bound to them update themselves.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::OsString;
@@ -21,13 +23,21 @@ pub struct RowTexts {
     /// The name as on disk, for the file type and the preview.
     pub file_name: OsString,
     pub extension: String,
-    pub size: String,
-    pub modified: String,
-    pub attributes: String,
     /// Directory, link to one, or `..`.
     pub directory: bool,
     /// The name is shown in bold: directories and archives the panel enters.
     pub bold: bool,
+}
+
+/// How a row shows a change on disk (see `watcher.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Glow {
+    #[default]
+    None,
+    /// Changed: lights up once and fades.
+    Changed,
+    /// Being written to: pulses until the writing is over.
+    Writing,
 }
 
 mod imp {
@@ -44,6 +54,16 @@ mod imp {
         /// The Size column; changes when a directory's size is calculated.
         #[property(get, set)]
         size_text: RefCell<String>,
+        #[property(get, set)]
+        modified_text: RefCell<String>,
+        #[property(get, set)]
+        attributes_text: RefCell<String>,
+        /// Lit up after a change on disk.
+        #[property(get, set)]
+        changed: Cell<bool>,
+        /// Pulsing while being written to.
+        #[property(get, set)]
+        writing: Cell<bool>,
         /// Preview of an image in the icons view, once made.
         #[property(get, set, nullable)]
         thumbnail: RefCell<Option<gtk::gdk::Texture>>,
@@ -71,21 +91,50 @@ impl FileRow {
             full_name: format::full_name(item),
             file_name: entry.name.clone(),
             extension: item.extension().to_owned(),
-            size: format::size_column(item),
-            modified: format::modified(entry.modified, tz),
-            attributes: if item.is_parent() { String::new() } else { format::attributes(entry.mode, entry.kind) },
             directory: item.is_directory_like(),
             bold: entry.is_container(),
         };
-        let row: Self = glib::Object::builder()
-            .property("marked", item.is_selected())
-            .property("size-text", &texts.size)
-            .build();
+        let row: Self = glib::Object::builder().property("marked", item.is_selected()).build();
+        row.update(item, tz);
         row.imp().texts.set(texts).expect("texts are set only here");
         row
     }
 
     pub fn texts(&self) -> &RowTexts {
         self.imp().texts.get().expect("texts are set in FileRow::new")
+    }
+
+    /// Shows `item` changed on disk: the same name, of the same kind.
+    pub fn update(&self, item: &FileItem, tz: &TimeZone) {
+        let entry = item.entry();
+        let attributes = if item.is_parent() { String::new() } else { format::attributes(entry.mode, entry.kind) };
+        set_if_changed(self, "size-text", &self.size_text(), format::size_column(item));
+        set_if_changed(self, "modified-text", &self.modified_text(), format::modified(entry.modified, tz));
+        set_if_changed(self, "attributes-text", &self.attributes_text(), attributes);
+    }
+
+    pub fn glow(&self) -> Glow {
+        if self.writing() {
+            Glow::Writing
+        } else if self.changed() {
+            Glow::Changed
+        } else {
+            Glow::None
+        }
+    }
+
+    pub fn set_glow(&self, glow: Glow) {
+        if self.glow() != glow {
+            self.set_writing(glow == Glow::Writing);
+            self.set_changed(glow == Glow::Changed);
+        }
+    }
+}
+
+/// Sets a text property only when it differs: a notification redraws the
+/// bound label.
+fn set_if_changed(row: &FileRow, property: &str, old: &str, new: String) {
+    if old != new {
+        glib::prelude::ObjectExt::set_property(row, property, new);
     }
 }

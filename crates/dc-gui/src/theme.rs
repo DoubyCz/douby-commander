@@ -37,6 +37,7 @@ const BASE_CSS: &str = "
     --dc-menu-item-bg-color: color-mix(in srgb, var(--accent-bg-color) 30%, var(--popover-bg-color));
     --dc-wave-bg-color: var(--accent-bg-color);
     --dc-wave-fg-color: var(--accent-fg-color);
+    --dc-changed-color: color-mix(in srgb, var(--accent-bg-color) 60%, transparent);
 }
 
 /* Startup wave over the function keys (function_bar.rs): a button with
@@ -163,6 +164,22 @@ entry.dc-rename {
 /* The arrow of the sort column, in both headers, in the accent. */
 .dc-panel columnview > header > button sort-indicator { color: var(--accent-bg-color); }
 .dc-marked { color: var(--dc-marked-color); }
+/* A change on disk (watcher.rs): a changed item lights up and fades, one
+   being written pulses until the writing is over. GTK runs the animation,
+   the program only switches the class. In details the padding of the
+   cells is in their labels, so the light fills the row without gaps. */
+@keyframes dc-changed {
+    from { background-color: var(--dc-changed-color); }
+    to { background-color: transparent; }
+}
+@keyframes dc-writing {
+    from { background-color: transparent; }
+    to { background-color: var(--dc-changed-color); }
+}
+.dc-changed { animation: dc-changed 1200ms ease-out; }
+.dc-writing { animation: dc-writing 450ms ease-in-out infinite alternate; }
+.dc-panel columnview > listview > row > cell { padding: 0; }
+.dc-panel columnview > listview > row > cell > label { padding: 2px 6px; }
 /* A menu dropped from the menu bar hangs from its item: sharp corner there,
    framed in the accent. */
 menubar > item > popover > contents {

@@ -22,5 +22,5 @@ pub mod source_bookmarks;
 pub mod startup;
 
 pub use item::FileItem;
-pub use panel::{Activation, Panel, SelectionInfo};
+pub use panel::{Activation, EntryUpdate, Panel, SelectionInfo};
 pub use sort::{SortColumn, SortDirection, Sorting};

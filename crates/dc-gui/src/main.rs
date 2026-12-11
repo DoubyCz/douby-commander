@@ -33,6 +33,7 @@ mod splitter;
 mod texts;
 mod theme;
 mod toolbar;
+mod watcher;
 mod wave;
 mod window;
 mod wrap_layout;

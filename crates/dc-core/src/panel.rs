@@ -52,6 +52,22 @@ pub enum Activation {
     EnterArchive(PathBuf),
 }
 
+/// What [`Panel::update_entry`] did to the items, by index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryUpdate {
+    /// Nothing shown changed (or the item is hidden).
+    Unchanged,
+    /// A new item, at this index.
+    Inserted(usize),
+    /// The item at this index changed in place.
+    Updated(usize),
+    /// The item at this index is gone.
+    Removed(usize),
+    /// The item changed so that it sorts elsewhere (a file replaced by a
+    /// directory of the same name): taken out at `from`, put in at `to`.
+    Moved { from: usize, to: usize },
+}
+
 /// Totals for the status line under the panel.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SelectionInfo {
@@ -495,6 +511,97 @@ impl Panel {
         Some(index)
     }
 
+    /// Lists the item `name` of the directory again after a change on disk
+    /// (a watched directory), without listing the rest. A new item goes to
+    /// its sorted place, a changed one stays where it is (as the original
+    /// by default, `ufpNoChange`: rows do not jump while a file grows), a
+    /// gone one leaves. The cursor stays on its item; when that is gone, on
+    /// the row that followed it.
+    pub fn update_entry(&mut self, source: &dyn FileSource, name: &OsStr) -> EntryUpdate {
+        if self.found.is_some() || name.is_empty() || name == ".." {
+            return EntryUpdate::Unchanged;
+        }
+        let entry = match source.entry(&self.path.join(name)) {
+            Ok(entry) => Some(entry),
+            Err(dc_vfs::Error::ReadEntry { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => None,
+            // Cannot be told now; the next change or a reload will.
+            Err(_) => return EntryUpdate::Unchanged,
+        };
+        match (self.position_of(name), entry) {
+            (None, None) => EntryUpdate::Unchanged,
+            (Some(index), None) => {
+                self.remove_item(index);
+                EntryUpdate::Removed(index)
+            }
+            (None, Some(entry)) => {
+                let item = FileItem::new(entry);
+                if item.is_hidden() && !self.show_hidden {
+                    return EntryUpdate::Unchanged;
+                }
+                EntryUpdate::Inserted(self.insert_item(item))
+            }
+            (Some(index), Some(entry)) => {
+                let old = &self.items[index];
+                let shown = old.entry();
+                if shown.kind == entry.kind
+                    && shown.size == entry.size
+                    && shown.modified == entry.modified
+                    && shown.mode == entry.mode
+                {
+                    return EntryUpdate::Unchanged;
+                }
+                let mut item = FileItem::new(entry);
+                item.selected = old.selected;
+                if old.is_directory_like() == item.is_directory_like() {
+                    item.calculated_size = old.calculated_size;
+                    self.items[index] = item;
+                    return EntryUpdate::Updated(index);
+                }
+                // A file became a directory or back: it sorts elsewhere.
+                let on_cursor = self.cursor == index;
+                self.remove_item(index);
+                let to = self.insert_item(item);
+                if on_cursor {
+                    self.cursor = to;
+                }
+                EntryUpdate::Moved { from: index, to }
+            }
+        }
+    }
+
+    /// Takes out the item at `index`, the cursor and a running range keep
+    /// their items.
+    fn remove_item(&mut self, index: usize) {
+        self.items.remove(index);
+        if self.cursor > index {
+            self.cursor -= 1;
+        }
+        self.cursor = self.cursor.min(self.items.len().saturating_sub(1));
+        self.range = match self.range {
+            Some(range) if range.anchor == index => None,
+            Some(RangeSelection { anchor, mark }) if anchor > index => Some(RangeSelection { anchor: anchor - 1, mark }),
+            range => range,
+        };
+    }
+
+    /// Puts `item` in its sorted place, returns where; the cursor and a
+    /// running range keep their items.
+    fn insert_item(&mut self, item: FileItem) -> usize {
+        let sorting = self.sorting;
+        let index = self.items.partition_point(|other| sorting.compare(other, &item) != std::cmp::Ordering::Greater);
+        let was_empty = self.items.is_empty();
+        self.items.insert(index, item);
+        if !was_empty && self.cursor >= index {
+            self.cursor += 1;
+        }
+        if let Some(range) = &mut self.range
+            && range.anchor >= index
+        {
+            range.anchor += 1;
+        }
+        index
+    }
+
     fn sort_items(&mut self) {
         let sorting = self.sorting;
         self.items.sort_by(|a, b| sorting.compare(a, b));
@@ -930,5 +1037,56 @@ mod tests {
         panel.load(&LocalFs, PathBuf::from("/"), None).unwrap();
         assert!(!panel.items().iter().any(FileItem::is_parent));
         assert!(!panel.go_up(&LocalFs).unwrap());
+    }
+    #[test]
+    fn updates_single_entries_keeping_the_cursor_on_its_item() {
+        let tmp = fixture();
+        let dir = tmp.path();
+        let mut panel = Panel::new(PathBuf::new());
+        panel.load(&LocalFs, dir.to_owned(), Some(OsStr::new("small.txt"))).unwrap();
+        panel.set_cursor(3);
+        panel.toggle_selection_at_cursor();
+
+        // A new file sorts in before the cursor, the cursor stays on its item.
+        fs::write(dir.join("a.txt"), b"").unwrap();
+        assert_eq!(panel.update_entry(&LocalFs, OsStr::new("a.txt")), EntryUpdate::Inserted(2));
+        assert_eq!(names(&panel), ["..", "docs", "a.txt", "big.bin", "small.txt"]);
+        assert_eq!(panel.current_item().unwrap().display_name(), "small.txt");
+        assert_eq!(panel.update_entry(&LocalFs, OsStr::new("a.txt")), EntryUpdate::Unchanged);
+
+        // Grown: in place, still marked, even sorted by size.
+        panel.set_sorting(Sorting { column: crate::SortColumn::Size, direction: crate::SortDirection::Ascending });
+        let before = names(&panel).join(" ");
+        fs::write(dir.join("small.txt"), vec![0; 4096]).unwrap();
+        let index = panel.position_of(OsStr::new("small.txt")).unwrap();
+        assert_eq!(panel.update_entry(&LocalFs, OsStr::new("small.txt")), EntryUpdate::Updated(index));
+        assert_eq!(names(&panel).join(" "), before);
+        assert_eq!(panel.items()[index].size(), 4096);
+        assert_eq!(marked_names(&panel), ["small.txt"]);
+
+        // Gone: the cursor goes to the row that followed.
+        panel.set_cursor(panel.position_of(OsStr::new("a.txt")).unwrap());
+        let next = panel.items()[panel.cursor() + 1].display_name().to_owned();
+        fs::remove_file(dir.join("a.txt")).unwrap();
+        assert!(matches!(panel.update_entry(&LocalFs, OsStr::new("a.txt")), EntryUpdate::Removed(_)));
+        assert_eq!(panel.current_item().unwrap().display_name(), next);
+
+        // Hidden ones are not shown, nor are gone ones never listed.
+        fs::write(dir.join(".secret"), b"").unwrap();
+        assert_eq!(panel.update_entry(&LocalFs, OsStr::new(".secret")), EntryUpdate::Unchanged);
+        assert_eq!(panel.update_entry(&LocalFs, OsStr::new("nothing")), EntryUpdate::Unchanged);
+    }
+
+    #[test]
+    fn a_file_replaced_by_a_directory_moves_among_directories() {
+        let tmp = fixture();
+        let dir = tmp.path();
+        let mut panel = Panel::new(PathBuf::new());
+        panel.load(&LocalFs, dir.to_owned(), Some(OsStr::new("small.txt"))).unwrap();
+        fs::remove_file(dir.join("small.txt")).unwrap();
+        fs::create_dir(dir.join("small.txt")).unwrap();
+        assert_eq!(panel.update_entry(&LocalFs, OsStr::new("small.txt")), EntryUpdate::Moved { from: 3, to: 2 });
+        assert_eq!(names(&panel), ["..", "docs", "small.txt", "big.bin"]);
+        assert_eq!(panel.current_item().unwrap().display_name(), "small.txt");
     }
 }

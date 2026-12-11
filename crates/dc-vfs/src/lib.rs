@@ -9,6 +9,7 @@ pub mod gocryptfs;
 mod local;
 pub mod mounts;
 mod vfs;
+pub mod watch;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

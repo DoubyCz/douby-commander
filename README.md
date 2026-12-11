@@ -13,7 +13,7 @@ the name and the abbreviation DC.
 It follows the theme of [Omarchy](https://omarchy.org/) live: switch the theme and the
 colors change at once, with no setup.
 
-> **Alpha (0.0.31).** Many features are not done yet. Most menu items and toolbar buttons
+> **Alpha (0.0.32).** Many features are not done yet. Most menu items and toolbar buttons
 > are not connected, and there is no settings dialog. Expect rough edges.
 
 ## What works
@@ -29,6 +29,9 @@ the icons view.*
   one, Alt+Left the other way round
 - Three views: details, list (names in columns) and icons with image previews
 - Space on a directory calculates its size in the background
+- Changes on disk show live in both panels: new files and directories appear, deleted ones
+  leave, a changed file lights up and a file being written pulses until it is done. inotify
+  wakes the program only when something happens, nothing is polled
 - Archives with a directory of their contents (zip, 7z, rar, iso, cab, tar) are shown
   like directories, `[name].zip` in bold, and browsed like them; F5 extracts from them
 - F3 quick view in the other panel, following the cursor: text and source code with syntax

@@ -18,6 +18,7 @@ dc-vfs.workspace = true
 adw.workspace = true
 # Only for its GLib 2.80 API, used through `gtk::gio`.
 gio.workspace = true
+glib-unix.workspace = true
 gst.workspace = true
 gtk.workspace = true
 jiff.workspace = true

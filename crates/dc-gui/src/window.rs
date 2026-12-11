@@ -17,6 +17,7 @@ use crate::source_bookmarks::BookmarksFile;
 use crate::panel_view::PanelView;
 use crate::settings::Settings;
 use crate::splitter::Splitter;
+use crate::watcher::Watcher;
 use crate::{function_bar, menu, panel_column, texts, toolbar};
 
 /// The main window, its panels where `startup` (the command line) says,
@@ -28,10 +29,7 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     let addons = AddonsUi::new();
     let strip = addons.strip();
     let commander = Rc::new(Commander::new(
-        {
-            let source = Arc::new(dc_vfs::Vfs::default());
-            [PanelView::new(PathBuf::from(&start_dir), Arc::clone(&source)), PanelView::new(start_dir, source)]
-        },
+        panels(start_dir),
         Keymap::with_defaults(),
         Settings::default(),
         Rc::clone(&operations),
@@ -142,6 +140,14 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     keys.connect_key_pressed(move |_, key, _, state| commander.handle_key(key, state));
     window.add_controller(keys);
     built
+}
+
+/// Both panels at `dir`, sharing what they browse and what tells them
+/// changes on disk.
+fn panels(dir: PathBuf) -> [Rc<PanelView>; 2] {
+    let source = Arc::new(dc_vfs::Vfs::default());
+    let watcher = Watcher::new();
+    [PanelView::new(dir.clone(), Arc::clone(&source), Rc::clone(&watcher)), PanelView::new(dir, source, watcher)]
 }
 
 /// After operations: the panels list again, and the keyboard goes back to
