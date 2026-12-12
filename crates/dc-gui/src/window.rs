@@ -133,6 +133,11 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     }
     commander.set_active(0);
     commander.apply_startup(startup);
+    // At home the panels the command line did not send elsewhere: listed
+    // once the window is on its way, with the hidden files as set.
+    for panel in commander.panels() {
+        panel.list_unlisted();
+    }
     // Only once the window is laid out: scrolling to the cursor earlier
     // leaves the list scrolled somewhere in the middle.
     let first_focus = Rc::clone(&commander);

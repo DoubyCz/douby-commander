@@ -111,6 +111,9 @@ pub struct PanelView {
     right_clicked: Cell<Option<usize>>,
     /// A drag of this panel's items is on its way.
     dragging: Cell<bool>,
+    /// Listed at least once: a new panel waits for the window to show
+    /// (`list_unlisted`).
+    listed: Cell<bool>,
     /// Tells the changes on disk of the directory shown.
     watcher: Rc<Watcher>,
     /// The directory watched for this panel: the one shown, unless it is
@@ -305,7 +308,9 @@ impl PanelView {
 
         // The list view: columns of names filled top to bottom, as many rows
         // as fit (set on resize), scrolled sideways.
-        let grid_view = gtk::GridView::builder().model(&selection).orientation(gtk::Orientation::Horizontal).build();
+        // Only the shown view has the items (`show_model`): a hidden one
+        // would make a row for every item, unseen.
+        let grid_view = gtk::GridView::builder().orientation(gtk::Orientation::Horizontal).build();
         grid_view.add_css_class("dc-list-view");
         let list = gtk::ScrolledWindow::builder()
             .child(&grid_view)
@@ -319,7 +324,7 @@ impl PanelView {
 
         // The icons view: icons or previews with the name below, in rows,
         // scrolled vertically.
-        let icon_view = gtk::GridView::builder().model(&selection).max_columns(64).build();
+        let icon_view = gtk::GridView::builder().max_columns(64).build();
         icon_view.add_css_class("dc-icon-view");
         let icons = gtk::ScrolledWindow::builder()
             .child(&icon_view)
@@ -344,7 +349,7 @@ impl PanelView {
         root.append(&status_label);
 
         let view = Rc::new_cyclic(|this| Self {
-            panel: RefCell::new(Panel::new(path.clone())),
+            panel: RefCell::new(Panel::new(path)),
             source,
             tz: TimeZone::system(),
             store,
@@ -377,6 +382,7 @@ impl PanelView {
             context_menu: RefCell::default(),
             right_clicked: Cell::new(None),
             dragging: Cell::new(false),
+            listed: Cell::new(false),
             watcher,
             watched: RefCell::default(),
             glows: RefCell::default(),
@@ -392,14 +398,25 @@ impl PanelView {
         view.connect_path_edit();
         view.connect_click_anywhere();
         view.connect_right_click();
-
-        let loaded = view.panel.borrow_mut().load(&*view.source, path, None);
-        if let Err(err) = loaded {
-            // Nothing to show yet, the panel stays empty with the error in the status line.
-            view.status_label.set_text(&err.to_string());
-        }
-        view.refresh();
         view
+    }
+
+    /// The first listing, of the directory the panel was made at, unless
+    /// it listed another one already (the command line). Not when made: the
+    /// hidden files are set after, which listed it all again, and a panel
+    /// sent elsewhere by the command line would list home for nothing.
+    pub fn list_unlisted(&self) {
+        if self.listed.get() {
+            return;
+        }
+        let path = self.panel.borrow().path().to_owned();
+        let loaded = self.panel.borrow_mut().load(&*self.source, path, None);
+        self.refresh();
+        if let Err(err) = loaded {
+            // Nothing to show, the panel stays empty with the error in the
+            // status line (after `refresh`, which writes the counts there).
+            self.status_label.set_text(&err.to_string());
+        }
     }
 
     pub fn widget(&self) -> &gtk::Box {
@@ -1800,6 +1817,7 @@ impl PanelView {
     pub fn set_view_mode(&self, mode: ViewMode) {
         if self.terminal_shown.get() {
             self.mode.set(mode);
+            self.show_model();
             self.leave_terminal();
             return;
         }
@@ -1808,12 +1826,25 @@ impl PanelView {
         }
         let had_focus = self.has_focus();
         self.mode.set(mode);
+        self.show_model();
         self.views.set_visible_child_name(mode.name());
         if had_focus {
             self.focus();
         } else {
             self.show_cursor();
         }
+    }
+
+    /// The items in the current view only. Each view makes widgets for the
+    /// items it has, a hidden one without the size it would show them in
+    /// makes them for all: thousands in a big directory, slowing the start
+    /// and every listing.
+    fn show_model(&self) {
+        let mode = self.mode.get();
+        let model = |shown: ViewMode| (mode == shown).then_some(&self.selection);
+        self.column_view.set_model(model(ViewMode::Details));
+        self.grid_view.set_model(model(ViewMode::List));
+        self.icon_view.set_model(model(ViewMode::Icons));
     }
 
     /// The widget of the current view.
@@ -1836,6 +1867,10 @@ impl PanelView {
     }
 
     fn scroll_to_row(&self, index: u32, flags: gtk::ListScrollFlags) {
+        // Not listed yet (the start), or nothing to show.
+        if index >= self.store.n_items() {
+            return;
+        }
         match self.mode.get() {
             ViewMode::Details => self.column_view.scroll_to(index, None, flags, None),
             ViewMode::List => self.grid_view.scroll_to(index, flags, None),
@@ -1947,6 +1982,7 @@ impl PanelView {
 
     /// Rebuilds all rows from the panel state.
     fn refresh(&self) {
+        self.listed.set(true);
         // New rows replace the focused one; the focus would fall to some
         // other widget (a column header) and the arrows would move there.
         let had_focus = self.has_focus();
@@ -2271,7 +2307,9 @@ impl PanelView {
             return;
         }
         self.panel.borrow_mut().set_show_hidden(show);
-        self.reload_or_leave();
+        if self.listed.get() {
+            self.reload_or_leave();
+        }
     }
 
     /// Lists the directory again with the cursor on `name`.
