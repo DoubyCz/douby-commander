@@ -7,6 +7,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use dc_core::format;
 use dc_i18n::{fill, gettext, pgettext};
@@ -14,6 +15,7 @@ use dc_ops::{OperationId, OperationInfo, OperationsManager, QueueId};
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::speed_graph::SpeedGraph;
 use crate::{dialogs, texts};
 
 pub struct ProgressWindow {
@@ -24,7 +26,10 @@ pub struct ProgressWindow {
     to: gtk::Label,
     /// The current file, for operations that go through contents.
     file_bar: gtk::ProgressBar,
+    /// The total while the operation still counts what to do; the graph
+    /// once it knows.
     bar: gtk::ProgressBar,
+    graph: SpeedGraph,
     /// Files done / total (`lblFileCount`), next to a bar in bytes.
     file_count: gtk::Label,
     estimate: gtk::Label,
@@ -56,6 +61,7 @@ impl ProgressWindow {
 
         let file_bar = gtk::ProgressBar::builder().show_text(true).visible(false).build();
         let bar = gtk::ProgressBar::builder().show_text(true).build();
+        let graph = SpeedGraph::new();
         let file_count = gtk::Label::builder().xalign(0.0).visible(false).build();
         let estimate = gtk::Label::builder().xalign(0.0).build();
 
@@ -86,6 +92,7 @@ impl ProgressWindow {
             to_row.upcast_ref(),
             file_bar.upcast_ref(),
             bar.upcast_ref(),
+            graph.widget().upcast_ref(),
             file_count.upcast_ref(),
             estimate.upcast_ref(),
             buttons.upcast_ref(),
@@ -101,6 +108,7 @@ impl ProgressWindow {
             to,
             file_bar,
             bar,
+            graph,
             file_count,
             estimate,
             pause,
@@ -161,6 +169,10 @@ impl ProgressWindow {
 
     /// Shows `info`. `queue_length` counts all operations of its queue.
     pub fn update(&self, info: &OperationInfo, queue_length: usize, paused: bool) {
+        // The next operation of a queue: its own graph.
+        if self.current.get().is_some_and(|(id, _)| id != info.id) {
+            self.graph.reset();
+        }
         self.current.set(Some((info.id, info.queue)));
         let progress = &info.progress;
 
@@ -192,23 +204,39 @@ impl ProgressWindow {
             self.file_count.set_text(&count.unwrap_or_default());
         }
 
-        match (progress.fraction(), progress.total_files, progress.total_bytes) {
+        let total = match (progress.fraction(), progress.total_files, progress.total_bytes) {
             (Some(fraction), _, Some(bytes)) if progress.by_bytes => {
-                self.bar.set_fraction(fraction);
-                self.bar.set_text(Some(&bytes_text(progress.done_bytes, bytes)));
+                Some((fraction, progress.done_bytes, bytes, bytes_text(progress.done_bytes, bytes)))
             }
-            (Some(fraction), Some(total), _) => {
-                self.bar.set_fraction(fraction);
-                self.bar.set_text(Some(&format!("{}/{}", format::count(progress.done_files), format::count(total))));
-            }
-            _ => {
-                // Still counting what to do.
-                self.bar.pulse();
-                self.bar.set_text(Some(""));
-            }
-        }
+            (Some(fraction), Some(total), _) => Some((
+                fraction,
+                progress.done_files,
+                total,
+                format!("{}/{}", format::count(progress.done_files), format::count(total)),
+            )),
+            _ => None,
+        };
+        self.bar.set_visible(total.is_none());
+        self.graph.widget().set_visible(total.is_some());
+        let speed = if let Some((fraction, done, total, text)) = total {
+            self.graph.record(done, fraction, paused);
+            self.graph.set_text(&text);
+            Some((self.graph.speed(), self.graph.remaining(total.saturating_sub(done))))
+        } else {
+            // Still counting what to do.
+            self.bar.pulse();
+            self.bar.set_text(Some(""));
+            None
+        };
 
-        self.estimate.set_text(&estimate(info, paused));
+        let (estimate, now) = match speed {
+            Some((Some(speed), remaining)) if !paused => {
+                (estimate(speed, remaining, progress.by_bytes), format!("{}/s", rate(speed, progress.by_bytes)))
+            }
+            _ => (String::new(), String::new()),
+        };
+        self.graph.set_speed_text(&now);
+        self.estimate.set_text(&estimate);
         self.pause.set_label(&pause_label(paused));
         self.pause.set_use_underline(true);
 
@@ -281,32 +309,12 @@ fn bytes_text(done: u64, total: u64) -> String {
 }
 
 /// "Speed 12/s, time remaining 00:01:05": files per second for deleting,
-/// bytes per second for copying, as in the original.
-fn estimate(info: &OperationInfo, paused: bool) -> String {
-    let progress = &info.progress;
-    let (done, total) = match (progress.by_bytes, progress.total_bytes, progress.total_files) {
-        (true, Some(bytes), _) if bytes > 0 => (progress.done_bytes, bytes),
-        (_, _, Some(files)) => (progress.done_files, files),
-        _ => return String::new(),
-    };
-    let Some(elapsed) = info.elapsed else { return String::new() };
-    let seconds = elapsed.as_secs_f64();
-    if paused || seconds < 0.5 {
-        return String::new();
-    }
-    #[expect(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "counts and rates are far below the precision limits and never negative"
-    )]
-    let (speed, remaining) = {
-        let speed = done as f64 / seconds;
-        let left = total.saturating_sub(done) as f64;
-        (speed.round() as u64, (speed > 0.0).then(|| std::time::Duration::from_secs_f64(left / speed)))
-    };
+/// bytes per second for copying, as in the original. The speed of the
+/// last moment and the time from the last seconds (see [`SpeedGraph`]),
+/// unlike the original's average since the start.
+fn estimate(speed: f64, remaining: Option<Duration>, by_bytes: bool) -> String {
+    let speed = rate(speed, by_bytes);
     // rsDlgSpeedTime / rsDlgSpeed of the original.
-    let speed = if progress.by_bytes { format::size(speed) } else { format::count(speed) };
     match remaining {
         Some(remaining) => fill(
             &gettext("Speed {speed}/s, time remaining {time}"),
@@ -314,4 +322,11 @@ fn estimate(info: &OperationInfo, paused: bool) -> String {
         ),
         None => fill(&gettext("Speed {speed}/s"), &[("speed", &speed)]),
     }
+}
+
+/// `52.6 M` (bytes) or `120` (files), per second without the `/s`.
+fn rate(speed: f64, by_bytes: bool) -> String {
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a rate, never negative")]
+    let speed = speed.round() as u64;
+    if by_bytes { format::size(speed) } else { format::count(speed) }
 }

@@ -31,6 +31,7 @@ mod quick_view;
 mod rename_edit;
 mod settings;
 mod source_bookmarks;
+mod speed_graph;
 mod splitter;
 mod texts;
 mod theme;
