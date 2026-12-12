@@ -172,12 +172,11 @@ entry.dc-rename {
     from { background-color: var(--dc-changed-color); }
     to { background-color: transparent; }
 }
-@keyframes dc-writing {
-    from { background-color: transparent; }
-    to { background-color: var(--dc-changed-color); }
-}
 .dc-changed { animation: dc-changed 1200ms ease-out; }
-.dc-writing { animation: dc-writing 450ms ease-in-out infinite alternate; }
+/* Pulsing to the beat of the panel (.dc-pulse, panel_view.rs), so that
+   all cells of a row being written are lit at once. */
+.dc-writing { transition: background-color 450ms ease-in-out; }
+.dc-pulse .dc-writing { background-color: var(--dc-changed-color); }
 .dc-panel columnview > listview > row > cell { padding: 0; }
 .dc-panel columnview > listview > row > cell > label,
 .dc-panel columnview > listview > row > cell > .dc-name-cell { padding: 2px 6px; }

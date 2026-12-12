@@ -58,6 +58,23 @@ pub enum Glow {
     Writing,
 }
 
+/// Columns of the details view a [`Glow`] lights (Jirka 12. 12. 2026):
+/// a new item its name, writing its size and time, a change of
+/// permissions its attributes. The list and icons views have no columns,
+/// any lights their item.
+pub mod glow_columns {
+    pub const NAME: u32 = 1;
+    pub const EXTENSION: u32 = 2;
+    pub const SIZE: u32 = 4;
+    pub const MODIFIED: u32 = 8;
+    pub const ATTRIBUTES: u32 = 16;
+    pub const ALL: u32 = NAME | EXTENSION | SIZE | MODIFIED | ATTRIBUTES;
+    /// A new item, one renamed to its name.
+    pub const NEW: u32 = NAME | EXTENSION;
+    /// Writing, and a change with nothing seen changed.
+    pub const WRITTEN: u32 = SIZE | MODIFIED;
+}
+
 mod imp {
     use super::{Cell, OnceCell, RefCell, RowTexts, glib};
     use gtk::prelude::*;
@@ -82,6 +99,10 @@ mod imp {
         /// Pulsing while being written to.
         #[property(get, set)]
         writing: Cell<bool>,
+        /// Which columns `changed` and `writing` light, see
+        /// [`glow_columns`](super::glow_columns).
+        #[property(get, set)]
+        glow_columns: Cell<u32>,
         /// Preview of an image in the icons view, once made.
         #[property(get, set, nullable)]
         thumbnail: RefCell<Option<gtk::gdk::Texture>>,
@@ -132,12 +153,36 @@ impl FileRow {
     }
 
     /// Shows `item` changed on disk: the same name, of the same kind.
-    pub fn update(&self, item: &FileItem, tz: &TimeZone) {
+    /// Returns the columns whose text changed ([`glow_columns`]).
+    pub fn update(&self, item: &FileItem, tz: &TimeZone) -> u32 {
         let entry = item.entry();
         let attributes = if item.is_parent() { String::new() } else { format::attributes(entry.mode, entry.kind) };
-        set_if_changed(self, "size-text", &self.size_text(), format::size_column(item));
-        set_if_changed(self, "modified-text", &self.modified_text(), format::modified(entry.modified, tz));
-        set_if_changed(self, "attributes-text", &self.attributes_text(), attributes);
+        let mut changed = 0;
+        if set_if_changed(self, "size-text", &self.size_text(), format::size_column(item)) {
+            changed |= glow_columns::SIZE;
+        }
+        if set_if_changed(self, "modified-text", &self.modified_text(), format::modified(entry.modified, tz)) {
+            changed |= glow_columns::MODIFIED;
+        }
+        if set_if_changed(self, "attributes-text", &self.attributes_text(), attributes) {
+            changed |= glow_columns::ATTRIBUTES;
+        }
+        changed
+    }
+
+    /// The columns whose text differs from `other`, the same item before.
+    pub fn differences(&self, other: &Self) -> u32 {
+        let mut differ = 0;
+        if self.size_text() != other.size_text() {
+            differ |= glow_columns::SIZE;
+        }
+        if self.modified_text() != other.modified_text() {
+            differ |= glow_columns::MODIFIED;
+        }
+        if self.attributes_text() != other.attributes_text() {
+            differ |= glow_columns::ATTRIBUTES;
+        }
+        differ
     }
 
     pub fn glow(&self) -> Glow {
@@ -150,8 +195,13 @@ impl FileRow {
         }
     }
 
-    pub fn set_glow(&self, glow: Glow) {
-        if self.glow() != glow {
+    /// Lights `columns` ([`glow_columns`]) with `glow`.
+    pub fn set_glow(&self, glow: Glow, columns: u32) {
+        if self.glow() != glow || self.glow_columns() != columns {
+            // Off first: the animation starts anew on the columns now lit.
+            self.set_writing(false);
+            self.set_changed(false);
+            self.set_glow_columns(columns);
             self.set_writing(glow == Glow::Writing);
             self.set_changed(glow == Glow::Changed);
         }
@@ -160,8 +210,11 @@ impl FileRow {
 
 /// Sets a text property only when it differs: a notification redraws the
 /// bound label.
-fn set_if_changed(row: &FileRow, property: &str, old: &str, new: String) {
-    if old != new {
+/// Sets `property` to `new` when it differs from `old`; whether it did.
+fn set_if_changed(row: &FileRow, property: &str, old: &str, new: String) -> bool {
+    let differs = old != new;
+    if differs {
         glib::prelude::ObjectExt::set_property(row, property, new);
     }
+    differs
 }

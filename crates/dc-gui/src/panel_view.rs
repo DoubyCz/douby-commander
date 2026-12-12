@@ -28,7 +28,7 @@ use jiff::tz::TimeZone;
 
 use crate::dialogs;
 use crate::file_icon::{FileIcon, file_icon, link_emblem};
-use crate::file_row::{FileRow, Glow, RowTexts};
+use crate::file_row::{FileRow, Glow, RowTexts, glow_columns};
 use crate::settings::IconStyle;
 use crate::panel_terminal::PanelTerminal;
 use crate::pixels::Pixels;
@@ -130,8 +130,13 @@ pub struct PanelView {
 #[derive(Debug, Default)]
 struct Glows {
     dir: PathBuf,
-    lit: HashMap<OsString, (Glow, Instant)>,
+    /// The glow, its columns ([`glow_columns`]) and until when.
+    lit: HashMap<OsString, (Glow, u32, Instant)>,
     ticking: bool,
+    /// Ticks so far: the beat of `.dc-pulse` on the panel, which all
+    /// cells being written follow at once (an animation of each cell
+    /// would let the size and the time of a row pulse apart).
+    beat: u32,
 }
 
 /// How long a changed item stays lit: the fading of `.dc-changed`.
@@ -1399,9 +1404,16 @@ impl PanelView {
                         .bind(&label, "label", Some(list_item));
                 }
                 if matches!(sort_column, SortColumn::Name) {
-                    setup_cell_with(&this, list_item, name_cell(&label).upcast_ref());
+                    setup_cell_with(&this, list_item, name_cell(&label).upcast_ref(), glow_columns::NAME);
                 } else {
-                    setup_cell(&this, list_item, &label);
+                    let columns = match sort_column {
+                        SortColumn::Extension => glow_columns::EXTENSION,
+                        SortColumn::Size => glow_columns::SIZE,
+                        SortColumn::Modified => glow_columns::MODIFIED,
+                        SortColumn::Attributes => glow_columns::ATTRIBUTES,
+                        SortColumn::Name => glow_columns::NAME,
+                    };
+                    setup_cell(&this, list_item, &label, columns);
                 }
             });
             let this = self.this.clone();
@@ -1477,7 +1489,7 @@ impl PanelView {
                 .build();
             let cell = name_cell(&label);
             cell.set_width_request(column_width);
-            setup_cell_with(&this, list_item(object), cell.upcast_ref());
+            setup_cell_with(&this, list_item(object), cell.upcast_ref(), glow_columns::ALL);
         });
         let this = self.this.clone();
         factory.connect_bind(move |_, object| {
@@ -1577,7 +1589,7 @@ impl PanelView {
                 .chain_property::<FileRow>("thumbnail")
                 .chain_closure::<bool>(glib::closure!(|_: Option<glib::Object>, t: Option<gdk::Texture>| t.is_none()))
                 .bind(&icon_box, "visible", Some(list_item));
-            setup_cell_with(&this, list_item, cell.upcast_ref());
+            setup_cell_with(&this, list_item, cell.upcast_ref(), glow_columns::ALL);
         });
         let this = self.this.clone();
         factory.connect_bind(move |_, object| {
@@ -1956,8 +1968,8 @@ impl PanelView {
                 if same_dir && let Some(texture) = thumbnails.ready.get(&item.entry().name) {
                     row.set_thumbnail(Some(texture));
                 }
-                if let Some(&(glow, _)) = glows.lit.get(&item.entry().name) {
-                    row.set_glow(glow);
+                if let Some(&(glow, columns, _)) = glows.lit.get(&item.entry().name) {
+                    row.set_glow(glow, columns);
                 }
                 row
             })
@@ -2309,15 +2321,16 @@ impl PanelView {
         for &name in &names {
             match panel.update_entry(&*self.source, name) {
                 EntryUpdate::Unchanged => {}
-                EntryUpdate::Inserted(index) => changes.push(RowChange::Insert(index, FileRow::new(&panel.items()[index], tz))),
+                EntryUpdate::Inserted(index) => {
+                    changes.push(RowChange::Insert(index, FileRow::new(&panel.items()[index], tz), name));
+                }
                 EntryUpdate::Updated(index) => {
                     changes.push(RowChange::Update(index, Box::new(panel.items()[index].clone()), name));
                     cursor_updated |= index == panel.cursor();
                 }
                 EntryUpdate::Removed(index) => changes.push(RowChange::Remove(index)),
                 EntryUpdate::Moved { from, to } => {
-                    changes.push(RowChange::Remove(from));
-                    changes.push(RowChange::Insert(to, FileRow::new(&panel.items()[to], tz)));
+                    changes.push(RowChange::Move(from, to, FileRow::new(&panel.items()[to], tz), name));
                 }
             }
         }
@@ -2336,18 +2349,30 @@ impl PanelView {
 
         let mut stale_thumbnails = Vec::new();
         self.syncing.set(true);
+        // The columns that changed, by name, for their light.
+        let mut changed_columns: HashMap<&OsStr, u32> = HashMap::new();
         for change in changes {
             match change {
-                RowChange::Insert(index, row) => self.store.insert(position(index), &row),
+                RowChange::Insert(index, row, name) => {
+                    self.store.insert(position(index), &row);
+                    *changed_columns.entry(name).or_default() |= glow_columns::NEW;
+                }
                 RowChange::Update(index, item, name) => {
                     if let Some(row) = self.store.item(position(index)).and_downcast::<FileRow>() {
-                        row.update(&item, tz);
+                        *changed_columns.entry(name).or_default() |= row.update(&item, tz);
                         if row.thumbnail().is_some() && glows.get(name) != Some(&Glow::Writing) {
                             stale_thumbnails.push((row, name.to_owned()));
                         }
                     }
                 }
                 RowChange::Remove(index) => self.store.remove(position(index)),
+                RowChange::Move(from, to, row, name) => {
+                    if let Some(old) = self.store.item(position(from)).and_downcast::<FileRow>() {
+                        *changed_columns.entry(name).or_default() |= row.differences(&old);
+                    }
+                    self.store.remove(position(from));
+                    self.store.insert(position(to), &row);
+                }
             }
         }
         // The list moved its highlight along with the rows, or off a gone one.
@@ -2368,7 +2393,15 @@ impl PanelView {
             }
         }
         for (name, glow) in glows {
-            self.light(name, glow);
+            let mut columns = changed_columns.get(name).copied().unwrap_or_default();
+            // Writing shows where it goes on, size and time together (one
+            // of them alone after a write would only be the one that
+            // happened to change); a change not seen in any column (a
+            // write of the same size within the second) too.
+            if glow == Glow::Writing || columns == 0 || columns & glow_columns::WRITTEN != 0 {
+                columns |= glow_columns::WRITTEN;
+            }
+            self.light(name, glow, columns);
         }
         if had_focus && !self.has_focus() {
             self.focus();
@@ -2384,12 +2417,13 @@ impl PanelView {
 
     /// Lights the row of `name` up: [`Glow::Changed`] fades, [`Glow::Writing`]
     /// pulses until no more writing comes for [`WRITING_QUIET`].
-    fn light(&self, name: &OsStr, glow: Glow) {
+    /// Only `columns` ([`glow_columns`]) of it in the details view.
+    fn light(&self, name: &OsStr, glow: Glow, columns: u32) {
         let Some(index) = self.panel.borrow().position_of(name) else { return };
         let until = Instant::now() + if glow == Glow::Writing { WRITING_QUIET } else { CHANGED_GLOW };
-        self.glows.borrow_mut().lit.insert(name.to_owned(), (glow, until));
+        self.glows.borrow_mut().lit.insert(name.to_owned(), (glow, columns, until));
         if let Some(row) = self.store.item(position(index)).and_downcast::<FileRow>() {
-            row.set_glow(glow);
+            row.set_glow(glow, columns);
         }
         self.tick_glows();
     }
@@ -2409,23 +2443,31 @@ impl PanelView {
             let now = Instant::now();
             let mut changes = Vec::new();
             let mut glows = view.glows.borrow_mut();
-            glows.lit.retain(|name, (glow, until)| {
+            glows.lit.retain(|name, (glow, columns, until)| {
                 if *until > now {
                     return true;
                 }
                 let next = if *glow == Glow::Writing { Glow::Changed } else { Glow::None };
-                changes.push((name.clone(), next));
+                changes.push((name.clone(), next, *columns));
                 *glow = next;
                 *until = now + CHANGED_GLOW;
                 next != Glow::None
             });
             glows.ticking = !glows.lit.is_empty();
             let ticking = glows.ticking;
+            // Lit for two ticks, dark for two.
+            glows.beat = glows.beat.wrapping_add(1);
+            let pulse = ticking && glows.beat % 4 < 2;
             drop(glows);
-            for (name, glow) in changes {
+            if pulse {
+                view.root.add_css_class("dc-pulse");
+            } else {
+                view.root.remove_css_class("dc-pulse");
+            }
+            for (name, glow, columns) in changes {
                 let index = view.panel.borrow().position_of(&name);
                 if let Some(row) = index.and_then(|index| view.store.item(position(index))).and_downcast::<FileRow>() {
-                    row.set_glow(glow);
+                    row.set_glow(glow, columns);
                 }
             }
             if ticking { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
@@ -2438,12 +2480,14 @@ impl PanelView {
 /// which would otherwise just move the cursor), and the cell follows
 /// `marked`, `changed` and `writing` of whatever row it currently shows, so
 /// a changed mark or a change on disk restyles it without rebinding.
-fn setup_cell(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gtk::Label) {
-    setup_cell_with(view, list_item, label.upcast_ref());
+/// `columns`: what the cell shows ([`glow_columns`]), it lights up when
+/// a glow lights any of them.
+fn setup_cell(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gtk::Label, columns: u32) {
+    setup_cell_with(view, list_item, label.upcast_ref(), columns);
 }
 
 /// As [`setup_cell`] for a cell whose `child` holds a label and more.
-fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gtk::Widget) {
+fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gtk::Widget, columns: u32) {
     add_drag_and_drop(view, list_item, child);
 
     // A right click: which item, for the views, which show the menu
@@ -2479,17 +2523,20 @@ fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gt
     let marked = item.chain_property::<FileRow>("marked");
     let changed = item.chain_property::<FileRow>("changed");
     let writing = item.chain_property::<FileRow>("writing");
+    let lit = item.chain_property::<FileRow>("glow-columns");
     gtk::ClosureExpression::new::<Vec<String>>(
-        [marked.upcast(), changed.upcast(), writing.upcast()],
-        glib::closure!(|_: Option<glib::Object>, marked: bool, changed: bool, writing: bool| {
+        [marked.upcast(), changed.upcast(), writing.upcast(), lit.upcast()],
+        glib::closure!(move |_: Option<glib::Object>, marked: bool, changed: bool, writing: bool, lit: u32| {
             let mut classes = Vec::new();
             if marked {
                 classes.push("dc-marked".to_owned());
             }
-            if writing {
-                classes.push("dc-writing".to_owned());
-            } else if changed {
-                classes.push("dc-changed".to_owned());
+            if lit & columns != 0 {
+                if writing {
+                    classes.push("dc-writing".to_owned());
+                } else if changed {
+                    classes.push("dc-changed".to_owned());
+                }
             }
             classes
         }),
@@ -2571,9 +2618,12 @@ fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &
 /// A change of the rows by [`PanelView::apply_changes`], made once the
 /// panel is no longer borrowed.
 enum RowChange<'a> {
-    Insert(usize, FileRow),
+    /// A new item: its row.
+    Insert(usize, FileRow, &'a OsStr),
     Update(usize, Box<dc_core::FileItem>, &'a OsStr),
     Remove(usize),
+    /// Changed so that it sorts elsewhere: from, to, its new row.
+    Move(usize, usize, FileRow, &'a OsStr),
 }
 
 /// What a drop asks for, by the keys held when it falls.
