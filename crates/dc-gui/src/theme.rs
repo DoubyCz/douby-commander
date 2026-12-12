@@ -179,7 +179,17 @@ entry.dc-rename {
 .dc-changed { animation: dc-changed 1200ms ease-out; }
 .dc-writing { animation: dc-writing 450ms ease-in-out infinite alternate; }
 .dc-panel columnview > listview > row > cell { padding: 0; }
-.dc-panel columnview > listview > row > cell > label { padding: 2px 6px; }
+.dc-panel columnview > listview > row > cell > label,
+.dc-panel columnview > listview > row > cell > .dc-name-cell { padding: 2px 6px; }
+/* Icons (file_icon.rs): symbolic ones in the color of the text,
+   directories in the accent, on the cursor in the cursor's text (the
+   accent would vanish in it). The emblem of a link stays readable over
+   the icon on a background of its own. */
+.dc-folder-icon { color: var(--accent-color); }
+.dc-panel.dc-active row:selected .dc-folder-icon,
+.dc-panel.dc-active .dc-list-view > child:selected .dc-folder-icon,
+.dc-panel.dc-active .dc-icon-view > child:selected .dc-folder-icon { color: inherit; }
+.dc-link-emblem { background-color: var(--view-bg-color); border-radius: 2px; }
 /* A menu dropped from the menu bar hangs from its item: sharp corner there,
    framed in the accent. */
 menubar > item > popover > contents {

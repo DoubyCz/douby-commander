@@ -42,8 +42,9 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
             commander.addons_installed();
         }
     });
-    if commander.settings().show_hidden {
-        for panel in commander.panels() {
+    for panel in commander.panels() {
+        panel.set_icon_style(commander.settings().icons);
+        if commander.settings().show_hidden {
             panel.set_show_hidden(true);
         }
     }

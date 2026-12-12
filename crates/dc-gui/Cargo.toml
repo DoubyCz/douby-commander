@@ -40,7 +40,8 @@ copyright = "Jiří Doubravský; icon and original design by the Double Commande
 extended-description = "Two-panel file manager for Linux in Rust and GTK 4, a tribute to Double Commander."
 section = "utils"
 # `spectrum` for the wave of the music in the quick view; Neovim shows text there.
-depends = "$auto, gstreamer1.0-plugins-good"
+# Adwaita: the icons of files whatever the theme of the desktop lacks.
+depends = "$auto, gstreamer1.0-plugins-good, adwaita-icon-theme"
 recommends = "neovim"
 assets = [
     ["../../target/stage/usr/bin/doubycmd", "usr/bin/", "755"],
@@ -67,6 +68,7 @@ libarchive = ">= 3.6"
 vte291-gtk4 = ">= 0.70"
 gstreamer1 = ">= 1.20"
 gstreamer1-plugins-good = ">= 1.20"
+adwaita-icon-theme = "*"
 glibc = ">= 2.41"
 glib2 = ">= 2.80"
 

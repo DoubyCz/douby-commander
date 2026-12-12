@@ -13,7 +13,7 @@ the name and the abbreviation DC.
 It follows the theme of [Omarchy](https://omarchy.org/) live: switch the theme and the
 colors change at once, with no setup.
 
-> **Alpha (0.0.32).** Many features are not done yet. Most menu items and toolbar buttons
+> **Alpha (0.0.33).** Many features are not done yet. Most menu items and toolbar buttons
 > are not connected, and there is no settings dialog. Expect rough edges.
 
 ## What works
@@ -28,6 +28,9 @@ the icons view.*
   the selection; Alt+Right in the left panel opens the directory under the cursor in the right
   one, Alt+Left the other way round
 - Three views: details, list (names in columns) and icons with image previews
+- Icons of files and directories from the icon theme of your desktop: one-color line
+  icons with directories in the accent of the theme by default, full-color ones in the
+  icons view; Documents, Downloads, Music and the other special directories have their own
 - Space on a directory calculates its size in the background
 - Changes on disk show live in both panels: new files and directories appear, deleted ones
   leave, a changed file lights up and a file being written pulses until it is done. inotify

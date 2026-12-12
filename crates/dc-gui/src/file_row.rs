@@ -9,6 +9,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::OsString;
 
 use dc_core::{FileItem, format};
+use dc_vfs::EntryKind;
 use gtk::glib;
 use gtk::subclass::prelude::*;
 use jiff::tz::TimeZone;
@@ -23,10 +24,27 @@ pub struct RowTexts {
     /// The name as on disk, for the file type and the preview.
     pub file_name: OsString,
     pub extension: String,
-    /// Directory, link to one, or `..`.
-    pub directory: bool,
+    /// What the item is, for its icon.
+    pub kind: RowKind,
     /// The name is shown in bold: directories and archives the panel enters.
     pub bold: bool,
+    /// A symbolic link: its icon has the link emblem.
+    pub link: bool,
+}
+
+/// What a row is, as its icon tells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RowKind {
+    /// `..`, the way up.
+    Parent,
+    /// A directory or a link to one.
+    Directory,
+    /// A file anyone may run: of a type unknown by its name, it gets the
+    /// icon of a program.
+    Executable,
+    /// Any other file.
+    #[default]
+    File,
 }
 
 /// How a row shows a change on disk (see `watcher.rs`).
@@ -91,8 +109,17 @@ impl FileRow {
             full_name: format::full_name(item),
             file_name: entry.name.clone(),
             extension: item.extension().to_owned(),
-            directory: item.is_directory_like(),
+            kind: if item.is_parent() {
+                RowKind::Parent
+            } else if item.is_directory_like() {
+                RowKind::Directory
+            } else if entry.kind == EntryKind::File && entry.mode & 0o111 != 0 {
+                RowKind::Executable
+            } else {
+                RowKind::File
+            },
             bold: entry.is_container(),
+            link: matches!(entry.kind, EntryKind::Symlink { .. }),
         };
         let row: Self = glib::Object::builder().property("marked", item.is_selected()).build();
         row.update(item, tz);

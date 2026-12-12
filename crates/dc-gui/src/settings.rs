@@ -17,10 +17,27 @@ pub struct Settings {
     /// by default): names starting with a dot listed too, in both panels.
     /// Ctrl+. switches it while running.
     pub show_hidden: bool,
+    /// "Show icons" of the original (`gShowIcons`): icons of the desktop's
+    /// theme in front of the names, and in which style (see `file_icon.rs`).
+    pub icons: IconStyle,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { use_trash: true, startup_wave: true, show_hidden: false }
+        Self { use_trash: true, startup_wave: true, show_hidden: false, icons: IconStyle::Symbolic }
     }
+}
+
+/// Icons in front of the names in the list and details views. The icons
+/// view always shows the full-color ones: symbolic icons are drawn for
+/// 16 px, at 128 px their strokes look clumsy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IconStyle {
+    /// Names only.
+    None,
+    /// One-color line icons in the color of the text, directories in the
+    /// accent of the theme, as the file manager of Omarchy has them.
+    Symbolic,
+    /// The full-color icons of the theme.
+    Colored,
 }

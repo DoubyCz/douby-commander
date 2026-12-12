@@ -27,7 +27,9 @@ use gtk::{gdk, gio, glib};
 use jiff::tz::TimeZone;
 
 use crate::dialogs;
-use crate::file_row::{FileRow, Glow};
+use crate::file_icon::{FileIcon, file_icon, link_emblem};
+use crate::file_row::{FileRow, Glow, RowTexts};
+use crate::settings::IconStyle;
 use crate::panel_terminal::PanelTerminal;
 use crate::pixels::Pixels;
 use crate::quick_view::Subject;
@@ -111,6 +113,8 @@ pub struct PanelView {
     watched: RefCell<Option<PathBuf>>,
     /// Items lit up by a change on disk.
     glows: RefCell<Glows>,
+    /// Icons in front of the names (see `file_icon.rs`).
+    icon_style: Cell<IconStyle>,
     this: Weak<Self>,
 }
 
@@ -218,14 +222,46 @@ fn load_preview(path: &Path, size: i32) -> Option<Pixels> {
     Pixels::new(&pixbuf)
 }
 
-/// Icon of a file type for the icons view, by name as the desktop does.
-fn type_icon(name: &OsStr, directory: bool) -> (gio::Icon, bool) {
-    if directory {
-        return (gio::ThemedIcon::new("folder").upcast(), false);
+/// Size of the icon in front of a name in the list and details views.
+const NAME_ICON_SIZE: i32 = 16;
+
+/// A cell of a name in the list and details views: the icon of the item
+/// (with the emblem of a link over it), then `label`.
+fn name_cell(label: &gtk::Label) -> gtk::Box {
+    let icon = gtk::Image::builder().pixel_size(NAME_ICON_SIZE).build();
+    let emblem = gtk::Image::builder()
+        .pixel_size(NAME_ICON_SIZE / 2 + 2)
+        .halign(gtk::Align::End)
+        .valign(gtk::Align::End)
+        .can_target(false)
+        .build();
+    emblem.add_css_class("dc-link-emblem");
+    let overlay = gtk::Overlay::builder().child(&icon).valign(gtk::Align::Center).build();
+    overlay.add_overlay(&emblem);
+    let cell = gtk::Box::builder().spacing(6).build();
+    cell.add_css_class("dc-name-cell");
+    cell.append(&overlay);
+    cell.append(label);
+    cell
+}
+
+/// Shows `icon` in `image` with the emblem of a link in `emblem` when
+/// `link`; directories painted in the accent (only a symbolic icon takes
+/// a color, a colored one stays as drawn: `..` among colored icons is the
+/// symbolic arrow of the theme).
+fn show_icon(image: &gtk::Image, emblem: &gtk::Image, icon: &FileIcon, link: bool, style: IconStyle) {
+    image.set_from_gicon(&icon.icon);
+    if icon.folder != image.has_css_class("dc-folder-icon") {
+        if icon.folder {
+            image.add_css_class("dc-folder-icon");
+        } else {
+            image.remove_css_class("dc-folder-icon");
+        }
     }
-    let (content_type, _) = gio::content_type_guess(Some(Path::new(name)), None);
-    let image = content_type.starts_with("image/");
-    (gio::content_type_get_icon(&content_type), image)
+    emblem.set_visible(link);
+    if link {
+        emblem.set_from_gicon(&link_emblem(style));
+    }
 }
 
 /// Space around a name in the list view, matches `.dc-list-view > child`
@@ -326,6 +362,7 @@ impl PanelView {
             watcher,
             watched: RefCell::default(),
             glows: RefCell::default(),
+            icon_style: Cell::new(IconStyle::Symbolic),
             this: this.clone(),
         });
         view.watcher.add_panel(Rc::downgrade(&view));
@@ -545,9 +582,13 @@ impl PanelView {
                 let width = name.width() + name.next_sibling().map_or(0, |ext| ext.width());
                 #[expect(clippy::cast_precision_loss, reason = "a width on screen")]
                 let width = width as f32;
-                Some(gtk::graphene::Rect::new(bounds.x(), bounds.y(), width, bounds.height()))
+                // From the name on, past the icon: row, cell, name cell, label.
+                let label = row.first_child()?.first_child()?.last_child()?.compute_bounds(overlay)?;
+                let x = label.x().max(bounds.x());
+                Some(gtk::graphene::Rect::new(x, bounds.y(), width - (x - bounds.x()), bounds.height()))
             }
-            ViewMode::List => selected(self.grid_view.upcast_ref())?.compute_bounds(overlay),
+            // The child's name cell: the icon, then the label.
+            ViewMode::List => selected(self.grid_view.upcast_ref())?.first_child()?.last_child()?.compute_bounds(overlay),
             // The grid's child holds our cell box: icon, preview, label.
             ViewMode::Icons => selected(self.icon_view.upcast_ref())?.first_child()?.last_child()?.compute_bounds(overlay),
         }
@@ -1288,13 +1329,27 @@ impl PanelView {
                         .chain_property::<FileRow>(property)
                         .bind(&label, "label", Some(list_item));
                 }
-                setup_cell(&this, list_item, &label);
+                if matches!(sort_column, SortColumn::Name) {
+                    setup_cell_with(&this, list_item, name_cell(&label).upcast_ref());
+                } else {
+                    setup_cell(&this, list_item, &label);
+                }
             });
+            let this = self.this.clone();
             factory.connect_bind(move |_, object| {
                 let list_item = list_item(object);
                 let row = list_item.item().and_downcast::<FileRow>().expect("rows are FileRow");
-                let label = list_item.child().and_downcast::<gtk::Label>().expect("child is set up as Label");
+                let child = list_item.child().expect("child is set up");
                 let texts = row.texts();
+                let label = match sort_column {
+                    SortColumn::Name => {
+                        if let Some(view) = this.upgrade() {
+                            view.show_name_icon(&child, texts);
+                        }
+                        child.last_child().and_downcast::<gtk::Label>().expect("a name cell ends with its label")
+                    }
+                    _ => child.downcast::<gtk::Label>().expect("child is set up as Label"),
+                };
                 match sort_column {
                     SortColumn::Name => label.set_text(&texts.name),
                     SortColumn::Extension => label.set_text(&texts.extension),
@@ -1349,15 +1404,22 @@ impl PanelView {
                 .xalign(0.0)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .max_width_chars(1)
-                .width_request(column_width)
+                .hexpand(true)
                 .build();
-            setup_cell(&this, list_item(object), &label);
+            let cell = name_cell(&label);
+            cell.set_width_request(column_width);
+            setup_cell_with(&this, list_item(object), cell.upcast_ref());
         });
-        factory.connect_bind(|_, object| {
+        let this = self.this.clone();
+        factory.connect_bind(move |_, object| {
             let list_item = list_item(object);
             let row = list_item.item().and_downcast::<FileRow>().expect("rows are FileRow");
-            let label = list_item.child().and_downcast::<gtk::Label>().expect("child is set up as Label");
+            let cell = list_item.child().expect("child is set up");
             let texts = row.texts();
+            if let Some(view) = this.upgrade() {
+                view.show_name_icon(&cell, texts);
+            }
+            let label = cell.last_child().and_downcast::<gtk::Label>().expect("a name cell ends with its label");
             label.set_text(&texts.full_name);
             label.set_attributes(texts.bold.then(bold_attributes).as_ref());
         });
@@ -1407,6 +1469,15 @@ impl PanelView {
         factory.connect_setup(move |_, object| {
             let list_item = list_item(object);
             let icon = gtk::Image::builder().pixel_size(ICON_SIZE).build();
+            let emblem = gtk::Image::builder()
+                .pixel_size(ICON_SIZE / 4)
+                .halign(gtk::Align::End)
+                .valign(gtk::Align::End)
+                .can_target(false)
+                .build();
+            emblem.add_css_class("dc-link-emblem");
+            let icon_box = gtk::Overlay::builder().child(&icon).build();
+            icon_box.add_overlay(&emblem);
             let preview = gtk::Picture::builder()
                 .content_fit(gtk::ContentFit::Contain)
                 .width_request(ICON_SIZE)
@@ -1422,7 +1493,7 @@ impl PanelView {
                 .width_request(ICON_SIZE)
                 .build();
             let cell = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).build();
-            cell.append(&icon);
+            cell.append(&icon_box);
             cell.append(&preview);
             cell.append(&label);
 
@@ -1436,7 +1507,7 @@ impl PanelView {
                 .property_expression("item")
                 .chain_property::<FileRow>("thumbnail")
                 .chain_closure::<bool>(glib::closure!(|_: Option<glib::Object>, t: Option<gdk::Texture>| t.is_none()))
-                .bind(&icon, "visible", Some(list_item));
+                .bind(&icon_box, "visible", Some(list_item));
             setup_cell_with(&this, list_item, cell.upcast_ref());
         });
         let this = self.this.clone();
@@ -1445,18 +1516,22 @@ impl PanelView {
             let row = list_item.item().and_downcast::<FileRow>().expect("rows are FileRow");
             let cell = list_item.child().expect("child is set up");
             let texts = row.texts();
-            let (icon, image) = type_icon(&texts.file_name, texts.directory);
-            if let Some(image_widget) = cell.first_child().and_downcast::<gtk::Image>() {
-                image_widget.set_from_gicon(&icon);
-            }
             if let Some(label) = cell.last_child().and_downcast::<gtk::Label>() {
                 label.set_text(&texts.full_name);
                 label.set_attributes(texts.bold.then(bold_attributes).as_ref());
             }
-            if image
-                && row.thumbnail().is_none()
-                && let Some(view) = this.upgrade()
+            let Some(view) = this.upgrade() else { return };
+            // Always the colored ones: symbolic icons are drawn for 16 px,
+            // this large their strokes look clumsy.
+            let style = IconStyle::Colored;
+            let icon = view.icon_of(texts, style);
+            if let Some(icon_box) = cell.first_child().and_downcast::<gtk::Overlay>()
+                && let Some(image) = icon_box.child().and_downcast::<gtk::Image>()
+                && let Some(emblem) = icon_box.last_child().and_downcast::<gtk::Image>()
             {
+                show_icon(&image, &emblem, &icon, texts.link, style);
+            }
+            if icon.image && row.thumbnail().is_none() {
                 view.request_thumbnail(texts.file_name.clone());
             }
         });
@@ -1553,6 +1628,35 @@ impl PanelView {
 
     /// Width of a name in the list view: `LIST_COLUMN_REM` times the font
     /// size (as CSS `rem`), less the horizontal padding of the cell.
+    /// The icon of the item `texts` of the shown directory.
+    fn icon_of(&self, texts: &RowTexts, style: IconStyle) -> FileIcon {
+        let local = !self.is_found() && !self.in_archive();
+        file_icon(texts, &self.path(), local, style)
+    }
+
+    /// The icon in a name cell made by [`name_cell`], hidden without icons.
+    fn show_name_icon(&self, cell: &gtk::Widget, texts: &RowTexts) {
+        let Some(icon_box) = cell.first_child().and_downcast::<gtk::Overlay>() else { return };
+        let style = self.icon_style.get();
+        icon_box.set_visible(style != IconStyle::None);
+        if style == IconStyle::None {
+            return;
+        }
+        if let Some(image) = icon_box.child().and_downcast::<gtk::Image>()
+            && let Some(emblem) = icon_box.last_child().and_downcast::<gtk::Image>()
+        {
+            show_icon(&image, &emblem, &self.icon_of(texts, style), texts.link, style);
+        }
+    }
+
+    /// Icons in front of the names, or none: the rows shown are made anew.
+    pub fn set_icon_style(&self, style: IconStyle) {
+        if self.icon_style.replace(style) != style {
+            let count = self.store.n_items();
+            self.store.items_changed(0, count, count);
+        }
+    }
+
     fn list_column_width(&self) -> i32 {
         let font = self.grid_view.pango_context().font_description();
         let size = font.as_ref().map_or(0.0, |font| f64::from(font.size()) / f64::from(gtk::pango::SCALE));

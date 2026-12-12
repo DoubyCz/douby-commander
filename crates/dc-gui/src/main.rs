@@ -7,6 +7,7 @@ mod date_time;
 mod dialogs;
 mod document_view;
 mod find_files;
+mod file_icon;
 mod file_row;
 mod function_bar;
 mod history_entry;
