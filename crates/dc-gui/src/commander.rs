@@ -16,6 +16,7 @@ use dc_core::startup::{self, Startup};
 use dc_i18n::{fill, gettext, ngettext, plural_count};
 use dc_ops::{
     DeleteMode, DeleteOperation, Destination, ExtractOperation, QueueId, SetAttributesOperation, TransferMode, TransferOperation,
+    TransferOptions,
 };
 use dc_vfs::{FileSource, LocalFs};
 use gtk::prelude::*;
@@ -822,20 +823,19 @@ impl Commander {
     }
 
     /// Files dropped on the panel of `side` (drag and drop), into `dir`:
-    /// a menu at `at` asks whether to copy or move, then the dialog of F5
-    /// or F6 with `dir` as the target; with Shift held the one of F6
-    /// right away. Items dragged from a panel are unmarked once on their
-    /// way, as F5 does.
+    /// a menu at `at` asks whether to copy or move, then it starts, no
+    /// dialog; with Shift held moving starts right away. Items dragged
+    /// from a panel are unmarked once on their way, as F5 does.
     pub fn drop_files(self: &Rc<Self>, side: usize, paths: Vec<PathBuf>, dir: &Path, mode: DropMode, at: gdk::Rectangle) {
         // Known now: the drag is over once the menu shows.
         let source = self.panels.iter().find(|panel| panel.is_dragging()).cloned();
         match mode {
-            DropMode::Move => self.transfer_dropped(side, paths, dir, true, source),
+            DropMode::Move => self.transfer_dropped(paths, dir, true, source.as_deref()),
             DropMode::Ask => {
                 let (commander, dir) = (Rc::downgrade(self), dir.to_owned());
                 context_menu::ask_drop(self, side, at, move |moving| {
                     if let Some(commander) = commander.upgrade() {
-                        commander.transfer_dropped(side, paths, &dir, moving, source);
+                        commander.transfer_dropped(paths, &dir, moving, source.as_deref());
                     }
                 });
             }
@@ -844,19 +844,21 @@ impl Commander {
 
     /// The dialog of F5 (F6 when `moving`) for files dropped on the panel
     /// of `side`; `source` the panel they were dragged from.
-    fn transfer_dropped(&self, side: usize, paths: Vec<PathBuf>, dir: &Path, moving: bool, source: Option<Rc<PanelView>>) {
+    /// Without the dialog (Jirka 12. 12. 2026: the drop said where and the
+    /// menu what): at once, with the options the dialog starts with.
+    fn transfer_dropped(&self, paths: Vec<PathBuf>, dir: &Path, moving: bool, source: Option<&PanelView>) {
         let mode = if moving { TransferMode::Move } else { TransferMode::Copy };
-        let items: Vec<(OsString, bool)> =
-            paths.iter().filter_map(|path| Some((path.file_name()?.to_owned(), path.is_dir()))).collect();
         // The root has no name to copy under.
-        let Some(base) = paths.first().and_then(|path| path.parent()).map(Path::to_owned) else { return };
-        if items.len() != paths.len() {
+        if paths.iter().any(|path| path.file_name().is_none()) {
             return;
         }
-        let target = initial_target(&items, Some(dir));
-        let names = items.into_iter().map(|(name, _)| name).collect();
-        let transfer = Transfer { mode, names, paths, dir: base, target, archive: None, extract_bytes: 0, source };
-        self.confirm_transfer(&self.panels[side], transfer);
+        let destination = Destination { dir: dir.to_owned(), mask: None };
+        let operation = Box::new(TransferOperation::new(mode, paths, destination, TransferOptions::default()));
+        self.operations.start(operation, QueueId::Free, QueueMemory::Transfer);
+        // As F5: marks go once the operation is on its way.
+        if let Some(source) = source {
+            source.mark_all(false);
+        }
     }
 
     /// The copy or move dialog for `transfer`, over the window of `panel`;
