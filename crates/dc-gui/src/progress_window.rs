@@ -219,7 +219,17 @@ impl ProgressWindow {
         self.bar.set_visible(total.is_none());
         self.graph.widget().set_visible(total.is_some());
         let speed = if let Some((fraction, done, total, text)) = total {
-            self.graph.record(done, fraction, paused);
+            // Where the file being copied starts (from the bytes before
+            // it) and ends.
+            #[expect(clippy::cast_precision_loss, reason = "fractions of the whole")]
+            let file = match progress.file_total_bytes {
+                Some(size) if progress.by_bytes && total > 0 => {
+                    let start = progress.done_bytes.saturating_sub(progress.file_done_bytes);
+                    Some((start as f64 / total as f64, (start + size) as f64 / total as f64))
+                }
+                _ => None,
+            };
+            self.graph.record(done, fraction, paused, file);
             self.graph.set_text(&text);
             Some((self.graph.speed(), self.graph.remaining(total.saturating_sub(done))))
         } else {

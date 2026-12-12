@@ -22,6 +22,8 @@ const ESTIMATE_WINDOW: Duration = Duration::from_secs(5);
 /// speed of its piece.
 const BUCKETS: usize = 400;
 const HEIGHT: i32 = 72;
+/// Lines where a next file started, at least this far apart, in pixels.
+const FILE_LINES_APART: f64 = 5.0;
 
 /// Speeds of an operation from its done amounts over time (bytes or
 /// files), without GTK.
@@ -120,6 +122,13 @@ pub struct SpeedGraph {
 struct GraphState {
     meter: SpeedMeter,
     fraction: f64,
+    /// Where each file after the first started, a fraction of the whole,
+    /// in order: a dashed line each (Jirka). Files done between two
+    /// looks of the window are not seen, but where the one seen before
+    /// ended is known.
+    file_starts: Vec<f64>,
+    /// The file seen last: where it starts and ends.
+    file: Option<(f64, f64)>,
 }
 
 impl GraphState {
@@ -191,11 +200,23 @@ impl SpeedGraph {
         self.area.queue_draw();
     }
 
-    /// Takes the state of the operation now, see [`SpeedMeter::record`].
-    pub fn record(&self, done: u64, fraction: f64, paused: bool) {
+    /// Takes the state of the operation now, see [`SpeedMeter::record`];
+    /// `file`: where the file being copied starts and ends, as fractions.
+    pub fn record(&self, done: u64, fraction: f64, paused: bool, file: Option<(f64, f64)>) {
         let mut state = self.state.borrow_mut();
         state.meter.record(Instant::now(), done, fraction, paused);
         state.fraction = fraction;
+        if let Some((start, end)) = file
+            && state.file.is_none_or(|(before, _)| start > before)
+        {
+            let ended = state.file.map(|(_, ended)| ended);
+            for start in ended.into_iter().chain([start]) {
+                if start > 0.0 && state.file_starts.last().is_none_or(|&last| start > last) {
+                    state.file_starts.push(start);
+                }
+            }
+            state.file = Some((start, end));
+        }
         drop(state);
         self.area.queue_draw();
     }
@@ -276,16 +297,38 @@ fn draw(area: &gtk::DrawingArea, cairo: &gtk::cairo::Context, width: f64, height
             }
         }
 
-        // The speed now across all of it, in the text color (the one
-        // around the area), as in Windows.
-        if let (Some(speed), Some(around)) = (state.meter.speed().filter(|_| top > 0.0), area.parent()) {
-            let text = around.color();
+        // In the text color (the one around the area).
+        let text = area.parent().map_or_else(|| area.color(), |around| around.color());
+        let set_text = |alpha: f32| {
             cairo.set_source_rgba(
                 f64::from(text.red()),
                 f64::from(text.green()),
                 f64::from(text.blue()),
-                f64::from(text.alpha() * 0.8),
+                f64::from(text.alpha() * alpha),
             );
+        };
+
+        // Where a next file started, dashed; none closer than
+        // `FILE_LINES_APART` to the one before (Jirka).
+        set_text(0.5);
+        cairo.set_line_width(1.0);
+        cairo.set_dash(&[3.0, 3.0], 0.0);
+        let mut last_x = 0.0;
+        for start in &state.file_starts {
+            let x = (width * start).round() + 0.5;
+            if x - last_x < FILE_LINES_APART {
+                continue;
+            }
+            cairo.move_to(x, 0.0);
+            cairo.line_to(x, height);
+            last_x = x;
+        }
+        cairo.stroke()?;
+        cairo.set_dash(&[], 0.0);
+
+        // The speed now across all of it, as in Windows.
+        if let Some(speed) = state.meter.speed().filter(|_| top > 0.0) {
+            set_text(0.8);
             let y = y_of(speed).round() + 0.5;
             cairo.set_line_width(1.0);
             cairo.move_to(0.0, y);
