@@ -13,7 +13,7 @@ the name and the abbreviation DC.
 It follows the theme of [Omarchy](https://omarchy.org/) live: switch the theme and the
 colors change at once, with no setup.
 
-> **Alpha (0.0.34).** Many features are not done yet. Most menu items and toolbar buttons
+> **Alpha (0.0.35).** Many features are not done yet. Most menu items and toolbar buttons
 > are not connected, and there is no settings dialog. Expect rough edges.
 
 ## What works
@@ -33,7 +33,8 @@ the icons view.*
   icons view; Documents, Downloads, Music and the other special directories have their own
 - Space on a directory calculates its size in the background
 - Changes on disk show live in both panels: new files and directories appear, deleted ones
-  leave, a changed file lights up and a file being written pulses until it is done. inotify
+  leave, what changed lights up (the name of a new file, the size and time of a written
+  one, the attributes after chmod) and a file being written pulses until it is done. inotify
   wakes the program only when something happens, nothing is polled
 - Archives with a directory of their contents (zip, 7z, rar, iso, cab, tar) are shown
   like directories, `[name].zip` in bold, and browsed like them; F5 extracts from them
@@ -49,7 +50,9 @@ the icons view.*
   with a part for all marked items when it is one of them; beside the items, for the
   directory itself. Items not done yet are shown disabled
 - F5 copy and F6 move, with the questions and options of the original, a progress
-  window, pause, and queues
+  window with a graph of the speed, pause, and queues
+- Files dragged in from other programs or the other panel: a menu asks whether to copy
+  or move them (Shift moves right away where the desktop tells the key)
 - Shift+F6 or F2 renames the file under the cursor right in the list
 - A double click on the path above a panel lets you type where to go (`~`, `$VARIABLES`
   and relative paths work). The button at its end says what Enter does: go there, or
