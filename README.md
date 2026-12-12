@@ -13,7 +13,7 @@ the name and the abbreviation DC.
 It follows the theme of [Omarchy](https://omarchy.org/) live: switch the theme and the
 colors change at once, with no setup.
 
-> **Alpha (0.0.35).** Many features are not done yet. Most menu items and toolbar buttons
+> **Alpha (0.0.36).** Many features are not done yet. Most menu items and toolbar buttons
 > are not connected, and there is no settings dialog. Expect rough edges.
 
 ## What works
@@ -52,7 +52,8 @@ the icons view.*
 - F5 copy and F6 move, with the questions and options of the original, a progress
   window with a graph of the speed, pause, and queues
 - Files dragged in from other programs or the other panel: a menu asks whether to copy
-  or move them (Shift moves right away where the desktop tells the key)
+  or move them and it starts at once (Shift moves right away where the desktop tells
+  the key)
 - Shift+F6 or F2 renames the file under the cursor right in the list
 - A double click on the path above a panel lets you type where to go (`~`, `$VARIABLES`
   and relative paths work). The button at its end says what Enter does: go there, or
