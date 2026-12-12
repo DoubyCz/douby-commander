@@ -26,7 +26,7 @@ use crate::copy_dialog;
 use crate::find_files::{self, FindWindow};
 use crate::launch::{self, LaunchError};
 use crate::operations::{OperationsUi, QueueMemory};
-use crate::panel_view::{PanelView, ViewMode, not_in_archives};
+use crate::panel_view::{DropMode, PanelView, ViewMode, not_in_archives};
 use crate::quick_view::QuickView;
 use crate::splitter::Splitter;
 use crate::settings::{self, Settings};
@@ -823,10 +823,29 @@ impl Commander {
     }
 
     /// Files dropped on the panel of `side` (drag and drop), into `dir`:
-    /// the dialog of F5, of F6 when `moving` (Shift held), with `dir` as
-    /// the target. Items dragged from a panel are unmarked once on their
-    /// way, as F5 does.
-    pub fn drop_files(self: &Rc<Self>, side: usize, paths: Vec<PathBuf>, dir: &Path, moving: bool) {
+    /// the dialog of F5, of F6 with Shift held, with `dir` as the target;
+    /// with Ctrl a menu at `at` asks which of them first. Items dragged
+    /// from a panel are unmarked once on their way, as F5 does.
+    pub fn drop_files(self: &Rc<Self>, side: usize, paths: Vec<PathBuf>, dir: &Path, mode: DropMode, at: gdk::Rectangle) {
+        // Known now: the drag is over once the menu shows.
+        let source = self.panels.iter().find(|panel| panel.is_dragging()).cloned();
+        match mode {
+            DropMode::Copy => self.transfer_dropped(side, paths, dir, false, source),
+            DropMode::Move => self.transfer_dropped(side, paths, dir, true, source),
+            DropMode::Ask => {
+                let (commander, dir) = (Rc::downgrade(self), dir.to_owned());
+                context_menu::ask_drop(self, side, at, move |moving| {
+                    if let Some(commander) = commander.upgrade() {
+                        commander.transfer_dropped(side, paths, &dir, moving, source);
+                    }
+                });
+            }
+        }
+    }
+
+    /// The dialog of F5 (F6 when `moving`) for files dropped on the panel
+    /// of `side`; `source` the panel they were dragged from.
+    fn transfer_dropped(&self, side: usize, paths: Vec<PathBuf>, dir: &Path, moving: bool, source: Option<Rc<PanelView>>) {
         let mode = if moving { TransferMode::Move } else { TransferMode::Copy };
         let items: Vec<(OsString, bool)> =
             paths.iter().filter_map(|path| Some((path.file_name()?.to_owned(), path.is_dir()))).collect();
@@ -837,7 +856,6 @@ impl Commander {
         }
         let target = initial_target(&items, Some(dir));
         let names = items.into_iter().map(|(name, _)| name).collect();
-        let source = self.panels.iter().find(|panel| panel.is_dragging()).cloned();
         let transfer = Transfer { mode, names, paths, dir: base, target, archive: None, extract_bytes: 0, source };
         self.confirm_transfer(&self.panels[side], transfer);
     }

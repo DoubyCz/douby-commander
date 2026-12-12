@@ -144,9 +144,10 @@ const GLOW_TICK: Duration = Duration::from_millis(250);
 /// a whole, without lighting anything (a sea of lights says nothing).
 const MANY_CHANGES: usize = 200;
 
-/// Files dropped on the panel, the directory they go into, and whether
-/// Shift was held (moving, F6) or not (copying, F5).
-pub type Dropped = dyn Fn(Vec<PathBuf>, PathBuf, bool);
+/// Files dropped on the panel, the directory they go into, what the keys
+/// held asked for, and where it fell in [`PanelView::menu_parent`] (for
+/// the menu of [`DropMode::Ask`]).
+pub type Dropped = dyn Fn(Vec<PathBuf>, PathBuf, DropMode, gdk::Rectangle);
 
 /// A right click: on the item under the cursor (`true`, the cursor moved
 /// there) or beside the items (`false`), at this place of
@@ -2057,14 +2058,14 @@ impl PanelView {
     }
 
     /// `callback` takes the files dropped on a directory of the panel.
-    pub fn connect_dropped(&self, callback: impl Fn(Vec<PathBuf>, PathBuf, bool) + 'static) {
+    pub fn connect_dropped(&self, callback: impl Fn(Vec<PathBuf>, PathBuf, DropMode, gdk::Rectangle) + 'static) {
         *self.dropped.borrow_mut() = Some(Rc::new(callback));
     }
 
-    fn files_dropped(&self, files: Vec<PathBuf>, dir: PathBuf, moving: bool) {
+    fn files_dropped(&self, files: Vec<PathBuf>, dir: PathBuf, mode: DropMode, at: gdk::Rectangle) {
         let dropped = self.dropped.borrow().clone();
         if let Some(dropped) = dropped {
-            dropped(files, dir, moving);
+            dropped(files, dir, mode, at);
         }
     }
 
@@ -2541,25 +2542,55 @@ fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &
             cell.remove_css_class("dc-drop-target");
         }
     });
-    target.connect_drop(move |target, value, _, _| {
+    target.connect_drop(move |target, value, x, y| {
         let (Some((view, dir)), Ok(files)) = (dir_of(), value.get::<gdk::FileList>()) else { return false };
         let paths: Vec<PathBuf> = files.files().iter().filter_map(gio::prelude::FileExt::path).collect();
         if paths.is_empty() {
             return false;
         }
-        view.files_dropped(paths, dir, is_moving(target));
+        let at = menu_point(&view, target.widget(), x, y);
+        view.files_dropped(paths, dir, drop_mode(target), at);
         true
     });
     child.add_controller(target);
 }
 
-/// Shift held: moving (F6), else copying (F5), as the cursor shows it.
-pub fn is_moving(target: &gtk::DropTarget) -> bool {
-    target.current_event_state().contains(gdk::ModifierType::SHIFT_MASK)
+/// What a drop asks for, by the keys held when it falls.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DropMode {
+    /// No key: copying (the dialog of F5).
+    Copy,
+    /// Shift: moving (the dialog of F6).
+    Move,
+    /// Ctrl: a menu asks whether to copy or move.
+    Ask,
 }
 
+/// The mode of the drop going on over `target`, see [`DropMode`].
+pub fn drop_mode(target: &gtk::DropTarget) -> DropMode {
+    let state = target.current_event_state();
+    if state.contains(gdk::ModifierType::CONTROL_MASK) {
+        DropMode::Ask
+    } else if state.contains(gdk::ModifierType::SHIFT_MASK) {
+        DropMode::Move
+    } else {
+        DropMode::Copy
+    }
+}
+
+/// The action the cursor shows over `target`: moving with Shift.
 pub fn drop_action(target: &gtk::DropTarget) -> gdk::DragAction {
-    if is_moving(target) { gdk::DragAction::MOVE } else { gdk::DragAction::COPY }
+    if drop_mode(target) == DropMode::Move { gdk::DragAction::MOVE } else { gdk::DragAction::COPY }
+}
+
+/// A point of `widget` in [`PanelView::menu_parent`] of `view`, for a
+/// menu there.
+pub fn menu_point(view: &PanelView, widget: Option<gtk::Widget>, x: f64, y: f64) -> gdk::Rectangle {
+    #[expect(clippy::cast_possible_truncation, reason = "a position on screen")]
+    let point = gtk::graphene::Point::new(x as f32, y as f32);
+    let point = widget.and_then(|widget| widget.compute_point(&view.menu_parent(), &point)).unwrap_or(point);
+    #[expect(clippy::cast_possible_truncation, reason = "a position on screen")]
+    gdk::Rectangle::new(point.x() as i32, point.y() as i32, 1, 1)
 }
 
 /// A drop of our own drag that would do nothing: a directory onto itself,

@@ -45,9 +45,9 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], book
     column.append(&files);
 
     let dropping = Rc::downgrade(commander);
-    panel.connect_dropped(move |files, dir, moving| {
+    panel.connect_dropped(move |files, dir, mode, at| {
         if let Some(commander) = dropping.upgrade() {
-            commander.drop_files(side, files, &dir, moving);
+            commander.drop_files(side, files, &dir, mode, at);
         }
     });
     column.add_controller(panel_drop_target(commander, side, &column));
@@ -98,14 +98,16 @@ fn panel_drop_target(commander: &Rc<Commander>, side: usize, column: &gtk::Box) 
         }
     });
     let dropping = Rc::downgrade(commander);
-    target.connect_drop(move |target, value, _, _| {
+    target.connect_drop(move |target, value, x, y| {
         let (Some(commander), Ok(files)) = (dropping.upgrade(), value.get::<gdk::FileList>()) else { return false };
         let paths: Vec<PathBuf> = files.files().iter().filter_map(gio::prelude::FileExt::path).collect();
         if paths.is_empty() {
             return false;
         }
-        let dir = commander.panels()[side].path();
-        commander.drop_files(side, paths, &dir, panel_view::is_moving(target));
+        let panel = &commander.panels()[side];
+        let dir = panel.path();
+        let at = panel_view::menu_point(panel, target.widget(), x, y);
+        commander.drop_files(side, paths, &dir, panel_view::drop_mode(target), at);
         true
     });
     target

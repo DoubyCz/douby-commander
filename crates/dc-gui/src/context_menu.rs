@@ -17,6 +17,7 @@
 //! through the scope of the panel ([`TargetScope`]), set for the one
 //! command.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -28,6 +29,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use crate::commander::Commander;
+use crate::panel_view::PanelView;
 use crate::{dialogs, keys};
 
 /// Caption with its translation context, see [`NC_`].
@@ -199,14 +201,49 @@ pub fn show(commander: &Rc<Commander>, side: usize, on_item: bool, at: Option<gd
     not_yet.set_enabled(false);
     group.add_action(&not_yet);
 
-    let popover = gtk::PopoverMenu::from_model(Some(&model));
-    popover.insert_action_group(GROUP, Some(&group));
+    popup(&panel, &model, &group, at.unwrap_or_else(|| gdk::Rectangle::new(0, 0, 1, 1)));
+}
+
+/// Files dropped with Ctrl held on the panel of `side`: a menu at `at`
+/// asks whether to copy or move them, `chosen` takes the answer (`true`:
+/// moving). Nothing happens when it is closed without one.
+pub fn ask_drop(commander: &Rc<Commander>, side: usize, at: gdk::Rectangle, chosen: impl FnOnce(bool) + 'static) {
+    commander.set_active(side);
+    let panel = Rc::clone(&commander.panels()[side]);
+    let model = gio::Menu::new();
+    let choices = gio::Menu::new();
+    choices.append(Some(&pgettext("drop menu", "Copy Here")), Some(&format!("{GROUP}.drop(false)")));
+    choices.append(Some(&pgettext("drop menu", "Move Here")), Some(&format!("{GROUP}.drop(true)")));
+    model.append_section(None, &choices);
+    let cancel = gio::Menu::new();
+    cancel.append(Some(&pgettext("drop menu", "Cancel")), Some(&format!("{GROUP}.cancel")));
+    model.append_section(None, &cancel);
+
+    let group = gio::SimpleActionGroup::new();
+    let chosen = RefCell::new(Some(chosen));
+    let drop = gio::SimpleAction::new("drop", Some(glib::VariantTy::BOOLEAN));
+    drop.connect_activate(move |_, moving| {
+        if let (Some(chosen), Some(moving)) = (chosen.take(), moving.and_then(glib::Variant::get::<bool>)) {
+            chosen(moving);
+        }
+    });
+    group.add_action(&drop);
+    group.add_action(&gio::SimpleAction::new("cancel", None));
+    popup(&panel, &model, &group, at);
+}
+
+/// Shows `model` with the actions of `group` at `at` of the panel's
+/// [`menu_parent`](crate::panel_view::PanelView::menu_parent); closed,
+/// the menu goes away and the panel has the focus again.
+fn popup(panel: &Rc<PanelView>, model: &gio::Menu, group: &gio::SimpleActionGroup, at: gdk::Rectangle) {
+    let popover = gtk::PopoverMenu::from_model(Some(model));
+    popover.insert_action_group(GROUP, Some(group));
     popover.set_has_arrow(false);
     popover.set_halign(gtk::Align::Start);
     popover.set_position(gtk::PositionType::Bottom);
     popover.set_parent(&panel.menu_parent());
-    popover.set_pointing_to(Some(&at.unwrap_or_else(|| gdk::Rectangle::new(0, 0, 1, 1))));
-    let weak = Rc::downgrade(&panel);
+    popover.set_pointing_to(Some(&at));
+    let weak = Rc::downgrade(panel);
     popover.connect_closed(move |popover| {
         let popover = popover.clone();
         let weak = weak.clone();

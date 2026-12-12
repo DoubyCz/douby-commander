@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-12 09:12+0100\n"
+"POT-Creation-Date: 2026-12-12 11:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -867,217 +867,232 @@ msgid "This does not work in a list of items found by a search."
 msgstr ""
 
 #: crates/dc-gui/src/commander.rs:590 crates/dc-gui/src/multi_rename.rs:555
-#: crates/dc-gui/src/panel_view.rs:620
+#: crates/dc-gui/src/panel_view.rs:621
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:707 crates/dc-gui/src/panel_view.rs:798
+#: crates/dc-gui/src/commander.rs:707 crates/dc-gui/src/panel_view.rs:799
 #, rust-format
 msgid "{path} is not a directory."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:910
+#: crates/dc-gui/src/commander.rs:928
 #, rust-format
 msgid "Delete selected \"{name}\" into trash can?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:912
+#: crates/dc-gui/src/commander.rs:930
 #, rust-format
 msgid "Delete selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:920
+#: crates/dc-gui/src/commander.rs:938
 #, rust-format
 msgid "Delete {count} selected file/directory into trash can?"
 msgid_plural "Delete {count} selected files/directories into trash can?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:925
+#: crates/dc-gui/src/commander.rs:943
 #, rust-format
 msgid "Delete {count} selected file/directory?"
 msgid_plural "Delete {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:967
+#: crates/dc-gui/src/commander.rs:985
 #, rust-format
 msgid "Copy selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:967
+#: crates/dc-gui/src/commander.rs:985
 #, rust-format
 msgid "Rename/move selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:973
+#: crates/dc-gui/src/commander.rs:991
 #, rust-format
 msgid "Copy {count} selected file/directory?"
 msgid_plural "Copy {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:976
+#: crates/dc-gui/src/commander.rs:994
 #, rust-format
 msgid "Rename/move {count} selected file/directory?"
 msgid_plural "Rename/move {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/context_menu.rs:43
+#: crates/dc-gui/src/context_menu.rs:45
 msgctxt "context menu"
 msgid "Open"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:44
+#: crates/dc-gui/src/context_menu.rs:46
 msgctxt "context menu"
 msgid "Quick View"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:46 crates/dc-gui/src/context_menu.rs:56
+#: crates/dc-gui/src/context_menu.rs:48 crates/dc-gui/src/context_menu.rs:58
 msgctxt "context menu"
 msgid "Copy..."
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:47 crates/dc-gui/src/context_menu.rs:57
+#: crates/dc-gui/src/context_menu.rs:49 crates/dc-gui/src/context_menu.rs:59
 msgctxt "context menu"
 msgid "Move..."
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:48
+#: crates/dc-gui/src/context_menu.rs:50
 msgctxt "context menu"
 msgid "Rename"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:49 crates/dc-gui/src/context_menu.rs:59
+#: crates/dc-gui/src/context_menu.rs:51 crates/dc-gui/src/context_menu.rs:61
 msgctxt "context menu"
 msgid "Delete"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:52
+#: crates/dc-gui/src/context_menu.rs:54
 msgctxt "context menu"
 msgid "Cut"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:53
+#: crates/dc-gui/src/context_menu.rs:55
 msgctxt "context menu"
 msgid "Copy to Clipboard"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:58
+#: crates/dc-gui/src/context_menu.rs:60
 msgctxt "context menu"
 msgid "Multi-Rename..."
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:62
+#: crates/dc-gui/src/context_menu.rs:64
 msgctxt "context menu"
 msgid "Pack..."
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:63 crates/dc-gui/src/context_menu.rs:244
+#: crates/dc-gui/src/context_menu.rs:65 crates/dc-gui/src/context_menu.rs:281
 msgctxt "context menu"
 msgid "Calculate Occupied Space"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:64 crates/dc-gui/src/context_menu.rs:256
+#: crates/dc-gui/src/context_menu.rs:66 crates/dc-gui/src/context_menu.rs:293
 msgctxt "context menu"
 msgid "Add to Stash"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:66
+#: crates/dc-gui/src/context_menu.rs:68
 msgctxt "context menu"
 msgid "Properties"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:68
+#: crates/dc-gui/src/context_menu.rs:70
 msgctxt "context menu"
 msgid "Name"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:69
+#: crates/dc-gui/src/context_menu.rs:71
 msgctxt "context menu"
 msgid "Extension"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:70
+#: crates/dc-gui/src/context_menu.rs:72
 msgctxt "context menu"
 msgid "Size"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:71
+#: crates/dc-gui/src/context_menu.rs:73
 msgctxt "context menu"
 msgid "Date"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:72
+#: crates/dc-gui/src/context_menu.rs:74
 msgctxt "context menu"
 msgid "Attributes"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:74
+#: crates/dc-gui/src/context_menu.rs:76
 msgctxt "context menu"
 msgid "Reverse Order"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:76
+#: crates/dc-gui/src/context_menu.rs:78
 msgctxt "context menu"
 msgid "Directory"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:77
+#: crates/dc-gui/src/context_menu.rs:79
 msgctxt "context menu"
 msgid "File"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:185
+#: crates/dc-gui/src/context_menu.rs:187
 #, rust-format
 msgid "Marked: {count} item"
 msgid_plural "Marked: {count} items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/context_menu.rs:247
+#: crates/dc-gui/src/context_menu.rs:215
+msgctxt "drop menu"
+msgid "Copy Here"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:216
+msgctxt "drop menu"
+msgid "Move Here"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:219
+msgctxt "drop menu"
+msgid "Cancel"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:284
 msgctxt "context menu"
 msgid "Pack Here..."
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:250
+#: crates/dc-gui/src/context_menu.rs:287
 msgctxt "context menu"
 msgid "Extract Here..."
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:269
+#: crates/dc-gui/src/context_menu.rs:306
 msgctxt "context menu"
 msgid "Refresh"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:270
+#: crates/dc-gui/src/context_menu.rs:307
 msgctxt "context menu"
 msgid "Sort By"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:271
+#: crates/dc-gui/src/context_menu.rs:308
 msgctxt "context menu"
 msgid "Paste"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:273
+#: crates/dc-gui/src/context_menu.rs:310
 msgctxt "context menu"
 msgid "New"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:302
+#: crates/dc-gui/src/context_menu.rs:339
 msgctxt "context menu"
 msgid "Other Application..."
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:304
+#: crates/dc-gui/src/context_menu.rs:341
 msgctxt "context menu"
 msgid "Open With"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:313 crates/dc-gui/src/panel_view.rs:2191
+#: crates/dc-gui/src/context_menu.rs:350 crates/dc-gui/src/panel_view.rs:2192
 #, rust-format
 msgid "Cannot open {path}"
 msgstr ""
@@ -2666,56 +2681,56 @@ msgstr ""
 msgid "Search result"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:289
+#: crates/dc-gui/src/panel_column.rs:291
 #, rust-format
 msgid "{path} (encrypted folder {encrypted})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:356
+#: crates/dc-gui/src/panel_column.rs:358
 #, rust-format
 msgctxt "drive tooltip"
 msgid "{path} ({type})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:390
+#: crates/dc-gui/src/panel_column.rs:392
 #, rust-format
 msgid "{free} free"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:392
+#: crates/dc-gui/src/panel_column.rs:394
 #, rust-format
 msgid "{free} of {total} free"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:422
+#: crates/dc-gui/src/panel_column.rs:424
 msgid "Open drive list"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:432
+#: crates/dc-gui/src/panel_column.rs:434
 msgid "Show current directory of the right panel in the left panel"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:434
+#: crates/dc-gui/src/panel_column.rs:436
 msgid "Show current directory of the left panel in the right panel"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:437
+#: crates/dc-gui/src/panel_column.rs:439
 msgid "Directory Hotlist"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:438
+#: crates/dc-gui/src/panel_column.rs:440
 msgid "Go to root directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:439
+#: crates/dc-gui/src/panel_column.rs:441
 msgid "Go to parent directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:440
+#: crates/dc-gui/src/panel_column.rs:442
 msgid "Go to home directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:457 crates/dc-gui/src/toolbar.rs:79
+#: crates/dc-gui/src/panel_column.rs:459 crates/dc-gui/src/toolbar.rs:79
 #, rust-format
 msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"
@@ -2729,22 +2744,22 @@ msgstr ""
 msgid "Attr"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:633
+#: crates/dc-gui/src/panel_view.rs:634
 #, rust-format
 msgid "{name} already exists."
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:639 crates/dc-ops/src/transfer.rs:850
+#: crates/dc-gui/src/panel_view.rs:640 crates/dc-ops/src/transfer.rs:850
 #, rust-format
 msgid "Cannot rename file {from} to {to}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:784
+#: crates/dc-gui/src/panel_view.rs:785
 #, rust-format
 msgid "Create ({count}) and go"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:787
+#: crates/dc-gui/src/panel_view.rs:788
 #, rust-format
 msgid "{count} directory will be created"
 msgid_plural "{count} directories will be created"
@@ -2752,39 +2767,39 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Pango markup, <s> is struck through; keep the tags.
-#: crates/dc-gui/src/panel_view.rs:794
+#: crates/dc-gui/src/panel_view.rs:795
 #, rust-format
 msgid "<s>Create</s> ({count}) and go"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:799 crates/dc-gui/src/panel_view.rs:802
+#: crates/dc-gui/src/panel_view.rs:800 crates/dc-gui/src/panel_view.rs:803
 msgid "Go"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:1340
+#: crates/dc-gui/src/panel_view.rs:1341
 msgid "To browse an archive inside an archive, copy it out first."
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:1344
+#: crates/dc-gui/src/panel_view.rs:1345
 msgid "Reading the archive…"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2009
+#: crates/dc-gui/src/panel_view.rs:2010
 #, rust-format
 msgid "Search result: {path}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2150
+#: crates/dc-gui/src/panel_view.rs:2151
 #, rust-format
 msgid "(SEARCH: {text})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2591
+#: crates/dc-gui/src/panel_view.rs:2622
 #, rust-format
 msgid "You may not create directories in {path}."
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2597
+#: crates/dc-gui/src/panel_view.rs:2628
 msgid "Archives can only be browsed so far."
 msgstr ""
 
