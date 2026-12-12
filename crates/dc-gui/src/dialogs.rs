@@ -21,6 +21,48 @@ pub fn ask_new_directory(parent: Option<&gtk::Window>, on_ok: impl FnOnce(String
     ask_text(parent, &gettext("Create new directory"), &gettext("_Input new directory name:"), "", on_ok);
 }
 
+/// A name put into `entry` comes in clean (Jirka 12. 12. 2026): tabs,
+/// new lines and other control characters become a space, a pasted text
+/// loses the spaces at its ends. A space typed at the end stays (the name
+/// may go on); the caller trims the whole.
+fn clean_name_input(entry: &gtk::Entry) {
+    let Some(editable) = entry.delegate() else { return };
+    // Set while putting in the cleaned text, which goes in as it is.
+    let inserting = Rc::new(Cell::new(false));
+    editable.connect_insert_text(move |editable, text, position| {
+        if inserting.get() {
+            return;
+        }
+        let cleaned = cleaned_name_part(text);
+        if cleaned == text {
+            return;
+        }
+        editable.stop_signal_emission_by_name("insert-text");
+        inserting.set(true);
+        editable.insert_text(&cleaned, position);
+        inserting.set(false);
+    });
+}
+
+/// `text` put into a name: control characters (tabs, new lines) a space
+/// for each run, a pasted text (more than one character) trimmed.
+fn cleaned_name_part(text: &str) -> String {
+    let mut cleaned = String::with_capacity(text.len());
+    let mut in_control = false;
+    for character in text.chars() {
+        if character.is_control() {
+            if !in_control {
+                cleaned.push(' ');
+            }
+            in_control = true;
+        } else {
+            cleaned.push(character);
+            in_control = false;
+        }
+    }
+    if text.chars().nth(1).is_some() { cleaned.trim().to_owned() } else { cleaned }
+}
+
 /// Asks for a text: `title` of the window, `prompt` above the entry
 /// (with a mnemonic), `text` prefilled and selected. `on_ok` gets the text
 /// as typed.
@@ -30,6 +72,7 @@ pub fn ask_text(parent: Option<&gtk::Window>, title: &str, prompt: &str, text: &
 
     let label = gtk::Label::builder().label(prompt).use_underline(true).xalign(0.0).build();
     let entry = gtk::Entry::builder().text(text).activates_default(true).hexpand(true).build();
+    clean_name_input(&entry);
     label.set_mnemonic_widget(Some(&entry));
 
     let cancel = gtk::Button::with_mnemonic(&cancel_label());
@@ -656,4 +699,22 @@ pub fn close_on_escape(window: &gtk::Window) {
         })),
     ));
     window.add_controller(shortcuts);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cleaned_name_part;
+
+    #[test]
+    fn a_pasted_name_comes_in_clean() {
+        assert_eq!(cleaned_name_part("  nová složka \n"), "nová složka");
+        assert_eq!(cleaned_name_part("a\tb\r\n\nc"), "a b c");
+        assert_eq!(cleaned_name_part("hotová"), "hotová");
+    }
+
+    #[test]
+    fn a_typed_space_stays() {
+        assert_eq!(cleaned_name_part(" "), " ");
+        assert_eq!(cleaned_name_part("\t"), " ");
+    }
 }
