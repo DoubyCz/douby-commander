@@ -823,14 +823,14 @@ impl Commander {
     }
 
     /// Files dropped on the panel of `side` (drag and drop), into `dir`:
-    /// the dialog of F5, of F6 with Shift held, with `dir` as the target;
-    /// with Ctrl a menu at `at` asks which of them first. Items dragged
-    /// from a panel are unmarked once on their way, as F5 does.
+    /// a menu at `at` asks whether to copy or move, then the dialog of F5
+    /// or F6 with `dir` as the target; with Shift held the one of F6
+    /// right away. Items dragged from a panel are unmarked once on their
+    /// way, as F5 does.
     pub fn drop_files(self: &Rc<Self>, side: usize, paths: Vec<PathBuf>, dir: &Path, mode: DropMode, at: gdk::Rectangle) {
         // Known now: the drag is over once the menu shows.
         let source = self.panels.iter().find(|panel| panel.is_dragging()).cloned();
         match mode {
-            DropMode::Copy => self.transfer_dropped(side, paths, dir, false, source),
             DropMode::Move => self.transfer_dropped(side, paths, dir, true, source),
             DropMode::Ask => {
                 let (commander, dir) = (Rc::downgrade(self), dir.to_owned());

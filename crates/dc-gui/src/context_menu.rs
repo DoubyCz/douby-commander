@@ -204,7 +204,7 @@ pub fn show(commander: &Rc<Commander>, side: usize, on_item: bool, at: Option<gd
     popup(&panel, &model, &group, at.unwrap_or_else(|| gdk::Rectangle::new(0, 0, 1, 1)));
 }
 
-/// Files dropped with Ctrl held on the panel of `side`: a menu at `at`
+/// Files dropped on the panel of `side` without Shift: a menu at `at`
 /// asks whether to copy or move them, `chosen` takes the answer (`true`:
 /// moving). Nothing happens when it is closed without one.
 pub fn ask_drop(commander: &Rc<Commander>, side: usize, at: gdk::Rectangle, chosen: impl FnOnce(bool) + 'static) {

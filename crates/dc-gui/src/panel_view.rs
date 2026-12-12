@@ -2300,28 +2300,24 @@ impl PanelView {
 
         let had_focus = self.has_focus();
         let tz = &self.tz;
+        // The panel first, the rows after: a row put into the list is
+        // shown right away, and its cells read the panel (the icon).
         let mut panel = self.panel.borrow_mut();
         let cursor_name = panel.current_item().map(|item| item.entry().name.clone());
         let mut cursor_updated = false;
-        let mut stale_thumbnails = Vec::new();
-        self.syncing.set(true);
+        let mut changes = Vec::new();
         for &name in &names {
             match panel.update_entry(&*self.source, name) {
                 EntryUpdate::Unchanged => {}
-                EntryUpdate::Inserted(index) => self.store.insert(position(index), &FileRow::new(&panel.items()[index], tz)),
+                EntryUpdate::Inserted(index) => changes.push(RowChange::Insert(index, FileRow::new(&panel.items()[index], tz))),
                 EntryUpdate::Updated(index) => {
-                    if let Some(row) = self.store.item(position(index)).and_downcast::<FileRow>() {
-                        row.update(&panel.items()[index], tz);
-                        if row.thumbnail().is_some() && glows.get(name) != Some(&Glow::Writing) {
-                            stale_thumbnails.push((row, name.to_owned()));
-                        }
-                    }
+                    changes.push(RowChange::Update(index, Box::new(panel.items()[index].clone()), name));
                     cursor_updated |= index == panel.cursor();
                 }
-                EntryUpdate::Removed(index) => self.store.remove(position(index)),
+                EntryUpdate::Removed(index) => changes.push(RowChange::Remove(index)),
                 EntryUpdate::Moved { from, to } => {
-                    self.store.remove(position(from));
-                    self.store.insert(position(to), &FileRow::new(&panel.items()[to], tz));
+                    changes.push(RowChange::Remove(from));
+                    changes.push(RowChange::Insert(to, FileRow::new(&panel.items()[to], tz)));
                 }
             }
         }
@@ -2333,15 +2329,32 @@ impl PanelView {
                 panel.set_cursor(index);
             }
         }
-        // The list moved its highlight along with the rows, or off a gone one.
         let cursor = position(panel.cursor());
+        let cursor_writing =
+            panel.current_item().is_some_and(|item| glows.get(item.entry().name.as_os_str()) == Some(&Glow::Writing));
+        drop(panel);
+
+        let mut stale_thumbnails = Vec::new();
+        self.syncing.set(true);
+        for change in changes {
+            match change {
+                RowChange::Insert(index, row) => self.store.insert(position(index), &row),
+                RowChange::Update(index, item, name) => {
+                    if let Some(row) = self.store.item(position(index)).and_downcast::<FileRow>() {
+                        row.update(&item, tz);
+                        if row.thumbnail().is_some() && glows.get(name) != Some(&Glow::Writing) {
+                            stale_thumbnails.push((row, name.to_owned()));
+                        }
+                    }
+                }
+                RowChange::Remove(index) => self.store.remove(position(index)),
+            }
+        }
+        // The list moved its highlight along with the rows, or off a gone one.
         if self.selection.selected() != cursor {
             self.selection.set_selected(cursor);
         }
         self.syncing.set(false);
-        let cursor_writing =
-            panel.current_item().is_some_and(|item| glows.get(item.entry().name.as_os_str()) == Some(&Glow::Writing));
-        drop(panel);
 
         // A preview of an image that changed is made again.
         for (row, name) in stale_thumbnails {
@@ -2555,27 +2568,35 @@ fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &
     child.add_controller(target);
 }
 
+/// A change of the rows by [`PanelView::apply_changes`], made once the
+/// panel is no longer borrowed.
+enum RowChange<'a> {
+    Insert(usize, FileRow),
+    Update(usize, Box<dc_core::FileItem>, &'a OsStr),
+    Remove(usize),
+}
+
 /// What a drop asks for, by the keys held when it falls.
+///
+/// The keys are seen only in drags of this program: in a drag of another
+/// one (Dolphin, Files) the keyboard stays with it. A desktop may turn
+/// Shift into moving as the action of the drop itself (Hyprland does
+/// not). Anything less sure asks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DropMode {
-    /// No key: copying (the dialog of F5).
-    Copy,
     /// Shift: moving (the dialog of F6).
     Move,
-    /// Ctrl: a menu asks whether to copy or move.
+    /// Anything else: a menu asks whether to copy or move.
     Ask,
 }
 
 /// The mode of the drop going on over `target`, see [`DropMode`].
 pub fn drop_mode(target: &gtk::DropTarget) -> DropMode {
-    let state = target.current_event_state();
-    if state.contains(gdk::ModifierType::CONTROL_MASK) {
-        DropMode::Ask
-    } else if state.contains(gdk::ModifierType::SHIFT_MASK) {
-        DropMode::Move
-    } else {
-        DropMode::Copy
-    }
+    let shift = target.current_event_state().contains(gdk::ModifierType::SHIFT_MASK);
+    // Never offered as the preferred action (see `drop_action`): moving
+    // here is the desktop's choice.
+    let desktop_moves = target.current_drop().is_some_and(|drop| drop.actions() == gdk::DragAction::MOVE);
+    if shift || desktop_moves { DropMode::Move } else { DropMode::Ask }
 }
 
 /// The action the cursor shows over `target`: moving with Shift.
