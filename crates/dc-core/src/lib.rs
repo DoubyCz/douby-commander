@@ -20,6 +20,7 @@ pub mod quick_search;
 mod sort;
 pub mod source_bookmarks;
 pub mod startup;
+pub mod stored_settings;
 
 pub use item::FileItem;
 pub use panel::{Activation, EntryUpdate, Panel, SelectionInfo, TargetScope};

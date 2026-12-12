@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-12 09:08+0100\n"
+"POT-Creation-Date: 2026-12-12 09:12+0100\n"
 "PO-Revision-Date: 2026-10-19 18:45+0200\n"
 "Last-Translator: Jiří Doubravský <douby@douby.cz>\n"
 "Language-Team: Czech\n"
@@ -882,43 +882,48 @@ msgstr "Tyto doplňky tu už nenabízet"
 msgid "Hide"
 msgstr "Skrýt"
 
-#: crates/dc-gui/src/commander.rs:228
+#: crates/dc-gui/src/commander.rs:133
+#, rust-format
+msgid "Cannot save the settings: {path}"
+msgstr "Nastavení nelze uložit: {path}"
+
+#: crates/dc-gui/src/commander.rs:235
 msgid ""
 "No terminal found. Install xdg-terminal-exec or set the TERMINAL variable."
 msgstr ""
 "Nenalezen žádný terminál. Nainstalujte xdg-terminal-exec nebo nastavte "
 "proměnnou TERMINAL."
 
-#: crates/dc-gui/src/commander.rs:231
+#: crates/dc-gui/src/commander.rs:238
 msgid "Cannot run the terminal"
 msgstr "Nelze spustit terminál"
 
-#: crates/dc-gui/src/commander.rs:394
+#: crates/dc-gui/src/commander.rs:401
 msgid "This does not work in a list of items found by a search."
 msgstr "V seznamu položek nalezených hledáním tohle nejde."
 
-#: crates/dc-gui/src/commander.rs:583 crates/dc-gui/src/multi_rename.rs:555
+#: crates/dc-gui/src/commander.rs:590 crates/dc-gui/src/multi_rename.rs:555
 #: crates/dc-gui/src/panel_view.rs:620
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr "Neplatný název souboru: {name}"
 
-#: crates/dc-gui/src/commander.rs:700 crates/dc-gui/src/panel_view.rs:798
+#: crates/dc-gui/src/commander.rs:707 crates/dc-gui/src/panel_view.rs:798
 #, rust-format
 msgid "{path} is not a directory."
 msgstr "{path} není složka."
 
-#: crates/dc-gui/src/commander.rs:903
+#: crates/dc-gui/src/commander.rs:910
 #, rust-format
 msgid "Delete selected \"{name}\" into trash can?"
 msgstr "Opravdu přesunout \"{name}\" do koše?"
 
-#: crates/dc-gui/src/commander.rs:905
+#: crates/dc-gui/src/commander.rs:912
 #, rust-format
 msgid "Delete selected \"{name}\"?"
 msgstr "Opravdu smazat \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:913
+#: crates/dc-gui/src/commander.rs:920
 #, rust-format
 msgid "Delete {count} selected file/directory into trash can?"
 msgid_plural "Delete {count} selected files/directories into trash can?"
@@ -926,7 +931,7 @@ msgstr[0] "Opravdu přesunout {count} vybranou položku do koše?"
 msgstr[1] "Opravdu přesunout {count} vybrané položky do koše?"
 msgstr[2] "Opravdu přesunout {count} vybraných položek do koše?"
 
-#: crates/dc-gui/src/commander.rs:918
+#: crates/dc-gui/src/commander.rs:925
 #, rust-format
 msgid "Delete {count} selected file/directory?"
 msgid_plural "Delete {count} selected files/directories?"
@@ -934,17 +939,17 @@ msgstr[0] "Opravdu smazat {count} vybranou položku?"
 msgstr[1] "Opravdu smazat {count} vybrané položky?"
 msgstr[2] "Opravdu smazat {count} vybraných položek?"
 
-#: crates/dc-gui/src/commander.rs:960
+#: crates/dc-gui/src/commander.rs:967
 #, rust-format
 msgid "Copy selected \"{name}\"?"
 msgstr "Kopírovat \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:960
+#: crates/dc-gui/src/commander.rs:967
 #, rust-format
 msgid "Rename/move selected \"{name}\"?"
 msgstr "Přejmenovat nebo přesunout \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:966
+#: crates/dc-gui/src/commander.rs:973
 #, rust-format
 msgid "Copy {count} selected file/directory?"
 msgid_plural "Copy {count} selected files/directories?"
@@ -952,7 +957,7 @@ msgstr[0] "Kopírovat {count} vybranou položku?"
 msgstr[1] "Kopírovat {count} vybrané položky?"
 msgstr[2] "Kopírovat {count} vybraných položek?"
 
-#: crates/dc-gui/src/commander.rs:969
+#: crates/dc-gui/src/commander.rs:976
 #, rust-format
 msgid "Rename/move {count} selected file/directory?"
 msgid_plural "Rename/move {count} selected files/directories?"
@@ -3369,6 +3374,11 @@ msgstr "Zkopírovat názvy včetně cest do schránky"
 msgctxt "tooltip with shortcut"
 msgid "{hint} ({shortcut})"
 msgstr "{hint} ({shortcut})"
+
+#: crates/dc-gui/src/window.rs:128
+#, rust-format
+msgid "Cannot read the settings, the defaults are used: {path}"
+msgstr "Nastavení nelze načíst, platí výchozí: {path}"
 
 #: crates/dc-ops/src/attributes.rs:72
 msgid "Cannot read the attributes"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-12 09:08+0100\n"
+"POT-Creation-Date: 2026-12-12 09:12+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -848,72 +848,77 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:228
+#: crates/dc-gui/src/commander.rs:133
+#, rust-format
+msgid "Cannot save the settings: {path}"
+msgstr ""
+
+#: crates/dc-gui/src/commander.rs:235
 msgid ""
 "No terminal found. Install xdg-terminal-exec or set the TERMINAL variable."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:231
+#: crates/dc-gui/src/commander.rs:238
 msgid "Cannot run the terminal"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:394
+#: crates/dc-gui/src/commander.rs:401
 msgid "This does not work in a list of items found by a search."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:583 crates/dc-gui/src/multi_rename.rs:555
+#: crates/dc-gui/src/commander.rs:590 crates/dc-gui/src/multi_rename.rs:555
 #: crates/dc-gui/src/panel_view.rs:620
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:700 crates/dc-gui/src/panel_view.rs:798
+#: crates/dc-gui/src/commander.rs:707 crates/dc-gui/src/panel_view.rs:798
 #, rust-format
 msgid "{path} is not a directory."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:903
+#: crates/dc-gui/src/commander.rs:910
 #, rust-format
 msgid "Delete selected \"{name}\" into trash can?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:905
+#: crates/dc-gui/src/commander.rs:912
 #, rust-format
 msgid "Delete selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:913
+#: crates/dc-gui/src/commander.rs:920
 #, rust-format
 msgid "Delete {count} selected file/directory into trash can?"
 msgid_plural "Delete {count} selected files/directories into trash can?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:918
+#: crates/dc-gui/src/commander.rs:925
 #, rust-format
 msgid "Delete {count} selected file/directory?"
 msgid_plural "Delete {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:960
+#: crates/dc-gui/src/commander.rs:967
 #, rust-format
 msgid "Copy selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:960
+#: crates/dc-gui/src/commander.rs:967
 #, rust-format
 msgid "Rename/move selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:966
+#: crates/dc-gui/src/commander.rs:973
 #, rust-format
 msgid "Copy {count} selected file/directory?"
 msgid_plural "Copy {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:969
+#: crates/dc-gui/src/commander.rs:976
 #, rust-format
 msgid "Rename/move {count} selected file/directory?"
 msgid_plural "Rename/move {count} selected files/directories?"
@@ -3300,6 +3305,11 @@ msgstr ""
 #, rust-format
 msgctxt "tooltip with shortcut"
 msgid "{hint} ({shortcut})"
+msgstr ""
+
+#: crates/dc-gui/src/window.rs:128
+#, rust-format
+msgid "Cannot read the settings, the defaults are used: {path}"
 msgstr ""
 
 #: crates/dc-ops/src/attributes.rs:72

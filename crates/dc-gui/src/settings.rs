@@ -1,8 +1,28 @@
 //! Options of the application.
 //!
-//! For now only the defaults: loading, saving and the options dialog come
-//! with the configuration design.
+//! The defaults, and over them the options the user set while running, kept
+//! in `~/.config/doubycmd/settings.toml` (`dc_core::stored_settings`; for
+//! now "show hidden files"). The options dialog comes with the
+//! configuration design.
 //! Every option lives here, never as a loose constant in the code.
+
+use std::path::PathBuf;
+
+use dc_core::stored_settings::{StoredSettings, StoredSettingsError, keys};
+use gtk::glib;
+
+/// The file of the options the user set.
+pub fn file() -> PathBuf {
+    glib::user_config_dir().join("doubycmd").join("settings.toml")
+}
+
+/// Keeps "show hidden files" for the next run.
+///
+/// # Errors
+/// When the file cannot be written (or is broken, then it is left alone).
+pub fn store_show_hidden(show: bool) -> Result<(), StoredSettingsError> {
+    StoredSettings::store_bool(&file(), keys::SHOW_HIDDEN, show)
+}
 
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -25,6 +45,24 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self { use_trash: true, startup_wave: true, show_hidden: false, icons: IconStyle::Symbolic }
+    }
+}
+
+impl Settings {
+    /// The defaults with the options the user set over them. A file that
+    /// cannot be read leaves the defaults (and is not overwritten later),
+    /// the error says why.
+    pub fn load() -> (Self, Option<StoredSettingsError>) {
+        let mut settings = Self::default();
+        match StoredSettings::load(&file()) {
+            Ok(stored) => {
+                if let Some(show) = stored.bool(keys::SHOW_HIDDEN) {
+                    settings.show_hidden = show;
+                }
+                (settings, None)
+            }
+            Err(err) => (settings, Some(err)),
+        }
     }
 }
 

@@ -29,7 +29,7 @@ use crate::operations::{OperationsUi, QueueMemory};
 use crate::panel_view::{PanelView, ViewMode, not_in_archives};
 use crate::quick_view::QuickView;
 use crate::splitter::Splitter;
-use crate::settings::Settings;
+use crate::settings::{self, Settings};
 use crate::{about, context_menu, dialogs, keys, menu, multi_rename, properties};
 
 pub struct Commander {
@@ -118,13 +118,20 @@ impl Commander {
 
     /// `cm_ShowSysFiles`: hidden files shown or not, in both panels as in
     /// the original; the menu item follows.
+    /// The choice is kept for the next run (menu, Ctrl+. and the toolbar
+    /// all come here).
     fn toggle_hidden(&self) {
         let show = !self.shows_hidden();
         for panel in &self.panels {
             panel.set_show_hidden(show);
         }
-        if let Some(window) = self.active().window() {
-            menu::show_hidden_checked(&window, show);
+        let window = self.active().window();
+        if let Some(window) = &window {
+            menu::show_hidden_checked(window, show);
+        }
+        if let Err(err) = settings::store_show_hidden(show) {
+            let message = fill(&gettext("Cannot save the settings: {path}"), &[("path", &err.path.display())]);
+            dialogs::show_error(window.as_ref(), &message, &err.reason);
         }
     }
 

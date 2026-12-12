@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use dc_core::keymap::Keymap;
 use dc_core::startup::Startup;
+use dc_i18n::{fill, gettext};
 use dc_vfs::mounts;
 use gtk::glib;
 use gtk::prelude::*;
@@ -18,7 +19,18 @@ use crate::panel_view::PanelView;
 use crate::settings::Settings;
 use crate::splitter::Splitter;
 use crate::watcher::Watcher;
-use crate::{function_bar, menu, panel_column, texts, toolbar};
+use crate::{dialogs, function_bar, menu, panel_column, texts, toolbar};
+
+/// The options that shape the panels: icons, hidden files (as left last
+/// time).
+fn apply_settings(commander: &Commander) {
+    for panel in commander.panels() {
+        panel.set_icon_style(commander.settings().icons);
+        if commander.settings().show_hidden {
+            panel.set_show_hidden(true);
+        }
+    }
+}
 
 /// The main window, its panels where `startup` (the command line) says,
 /// else at home. The window owns the commander; the caller gets a weak
@@ -28,10 +40,11 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     let operations = OperationsUi::new();
     let addons = AddonsUi::new();
     let strip = addons.strip();
+    let (settings, settings_error) = Settings::load();
     let commander = Rc::new(Commander::new(
         panels(start_dir),
         Keymap::with_defaults(),
-        Settings::default(),
+        settings,
         Rc::clone(&operations),
         Rc::clone(&addons),
         Rc::clone(&strip),
@@ -42,12 +55,7 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
             commander.addons_installed();
         }
     });
-    for panel in commander.panels() {
-        panel.set_icon_style(commander.settings().icons);
-        if commander.settings().show_hidden {
-            panel.set_show_hidden(true);
-        }
-    }
+    apply_settings(&commander);
     follow_operations(&commander, &operations);
 
     let drives = mounts::mount_points();
@@ -116,6 +124,10 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     });
 
     window.present();
+    if let Some(err) = settings_error {
+        let message = fill(&gettext("Cannot read the settings, the defaults are used: {path}"), &[("path", &err.path.display())]);
+        dialogs::show_error(Some(window.upcast_ref()), &message, &err.reason);
+    }
     if commander.settings().startup_wave {
         function_bar.play_wave();
     }
