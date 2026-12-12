@@ -18,7 +18,7 @@ use dc_core::mask::MaskList;
 use dc_core::quick_search::{Pattern, TYPING_TIMEOUT, TypeAhead};
 use dc_core::path_input::{self, Destination};
 use dc_core::source_bookmarks::SourceBookmarks;
-use dc_core::{EntryUpdate, Panel, SortColumn, SortDirection, Sorting, format};
+use dc_core::{EntryUpdate, Panel, SortColumn, SortDirection, Sorting, TargetScope, format};
 use dc_i18n::{N_, fill, gettext, ngettext, plural_count};
 use dc_vfs::watch::WatchEvent;
 use dc_vfs::{EntryKind, Vfs};
@@ -104,6 +104,11 @@ pub struct PanelView {
     focus_enter: RefCell<Option<Rc<dyn Fn()>>>,
     /// Told the files dropped on a directory of the panel (see [`Dropped`]).
     dropped: RefCell<Option<Rc<Dropped>>>,
+    /// Told a right click (see [`ContextMenuWanted`]).
+    context_menu: RefCell<Option<Rc<ContextMenuWanted>>>,
+    /// The item a right click went to, set by its cell before the views
+    /// take the click; `None` there: a click beside the items.
+    right_clicked: Cell<Option<usize>>,
     /// A drag of this panel's items is on its way.
     dragging: Cell<bool>,
     /// Tells the changes on disk of the directory shown.
@@ -142,6 +147,11 @@ const MANY_CHANGES: usize = 200;
 /// Files dropped on the panel, the directory they go into, and whether
 /// Shift was held (moving, F6) or not (copying, F5).
 pub type Dropped = dyn Fn(Vec<PathBuf>, PathBuf, bool);
+
+/// A right click: on the item under the cursor (`true`, the cursor moved
+/// there) or beside the items (`false`), at this place of
+/// [`PanelView::menu_parent`].
+pub type ContextMenuWanted = dyn Fn(bool, gdk::Rectangle);
 
 /// Sizes of directories to calculate (Space), one after another in a
 /// worker thread, so that the panel stays usable meanwhile. Leaving the
@@ -358,6 +368,8 @@ impl PanelView {
             terminal_shown: Cell::new(false),
             focus_enter: RefCell::default(),
             dropped: RefCell::default(),
+            context_menu: RefCell::default(),
+            right_clicked: Cell::new(None),
             dragging: Cell::new(false),
             watcher,
             watched: RefCell::default(),
@@ -373,6 +385,7 @@ impl PanelView {
         view.connect_rename();
         view.connect_path_edit();
         view.connect_click_anywhere();
+        view.connect_right_click();
 
         let loaded = view.panel.borrow_mut().load(&*view.source, path, None);
         if let Err(err) = loaded {
@@ -821,6 +834,61 @@ impl PanelView {
             }
         });
         self.views.add_controller(click);
+    }
+
+    /// A right click in the views: on an item its cell has noted which
+    /// (see [`setup_cell_with`]), the cursor goes there, as in the original
+    /// (`SetActiveFile`), marks stay as they are. A click on the header of
+    /// the columns is left alone.
+    fn connect_right_click(self: &Rc<Self>) {
+        let click = gtk::GestureClick::builder().button(gdk::BUTTON_SECONDARY).build();
+        let weak = Rc::downgrade(self);
+        click.connect_pressed(move |gesture, _, x, y| {
+            let Some(view) = weak.upgrade() else { return };
+            let index = view.right_clicked.take();
+            let mut picked = view.views.pick(x, y, gtk::PickFlags::DEFAULT);
+            while let Some(widget) = picked {
+                if widget.css_name() == "header" {
+                    return;
+                }
+                picked = widget.parent();
+            }
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+            view.focus();
+            if let Some(index) = index {
+                view.panel.borrow_mut().set_cursor(index);
+                view.show_cursor();
+                view.update_status();
+            }
+            #[expect(clippy::cast_possible_truncation, reason = "a position on screen")]
+            let point = gtk::graphene::Point::new(x as f32, y as f32);
+            let point = view.views.compute_point(&view.menu_parent(), &point).unwrap_or(point);
+            #[expect(clippy::cast_possible_truncation, reason = "a position on screen")]
+            let at = gdk::Rectangle::new(point.x() as i32, point.y() as i32, 1, 1);
+            let callback = view.context_menu.borrow().clone();
+            if let Some(callback) = callback {
+                callback(index.is_some(), at);
+            }
+        });
+        self.views.add_controller(click);
+    }
+
+    /// `callback` shows the context menu (see [`ContextMenuWanted`]).
+    pub fn connect_context_menu(&self, callback: impl Fn(bool, gdk::Rectangle) + 'static) {
+        *self.context_menu.borrow_mut() = Some(Rc::new(callback));
+    }
+
+    /// What a menu of the panel hangs from: the layer over its views.
+    pub fn menu_parent(&self) -> gtk::Widget {
+        self.rename.widget().clone().upcast()
+    }
+
+    /// Where the name under the cursor is, in [`PanelView::menu_parent`]:
+    /// for the context menu opened from the keyboard.
+    pub fn cursor_area(&self) -> Option<gdk::Rectangle> {
+        let area = self.rename_area()?;
+        #[expect(clippy::cast_possible_truncation, reason = "a position on screen")]
+        Some(gdk::Rectangle::new(area.x() as i32, area.y() as i32, area.width() as i32, area.height() as i32))
     }
 
     fn connect_path_edit(self: &Rc<Self>) {
@@ -1649,6 +1717,11 @@ impl PanelView {
         }
     }
 
+    /// What the next commands work on (the context menu sets it for one).
+    pub fn set_target_scope(&self, scope: TargetScope) {
+        self.panel.borrow_mut().set_scope(scope);
+    }
+
     /// Icons in front of the names, or none: the rows shown are made anew.
     pub fn set_icon_style(&self, style: IconStyle) {
         if self.icon_style.replace(style) != style {
@@ -2358,6 +2431,18 @@ fn setup_cell(view: &Weak<PanelView>, list_item: &gtk::ListItem, label: &gtk::La
 /// As [`setup_cell`] for a cell whose `child` holds a label and more.
 fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gtk::Widget) {
     add_drag_and_drop(view, list_item, child);
+
+    // A right click: which item, for the views, which show the menu
+    // (`connect_right_click`); the click goes on to them.
+    let right = gtk::GestureClick::builder().button(gdk::BUTTON_SECONDARY).build();
+    let (weak, item) = (view.clone(), list_item.downgrade());
+    right.connect_pressed(move |_, _, _, _| {
+        if let (Some(view), Some(item)) = (weak.upgrade(), item.upgrade()) {
+            view.right_clicked.set(usize::try_from(item.position()).ok());
+        }
+    });
+    child.add_controller(right);
+
     let click = gtk::GestureClick::new();
     let (view, item) = (view.clone(), list_item.downgrade());
     click.connect_pressed(move |gesture, _, _, _| {

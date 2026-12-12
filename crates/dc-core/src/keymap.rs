@@ -41,10 +41,12 @@ pub enum Key {
     NumMinus,
     NumMultiply,
     NumDivide,
+    /// The context menu key.
+    Menu,
 }
 
 /// Named keys and their text form.
-const KEY_NAMES: [(Key, &str); 19] = [
+const KEY_NAMES: [(Key, &str); 20] = [
     (Key::Up, "Up"),
     (Key::Down, "Down"),
     (Key::Left, "Left"),
@@ -64,6 +66,7 @@ const KEY_NAMES: [(Key, &str); 19] = [
     (Key::NumMinus, "Num-"),
     (Key::NumMultiply, "Num*"),
     (Key::NumDivide, "Num/"),
+    (Key::Menu, "Menu"),
 ];
 
 impl Key {
@@ -269,6 +272,8 @@ impl Keymap {
             (alt(Key::F(7)), Command::Search),
             (ctrl(Key::Char('L')), Command::CalculateSpace),
             (alt(Key::Enter), Command::FileProperties),
+            (shift(Key::F(10)), Command::ContextMenu),
+            (Shortcut::plain(Key::Menu), Command::ContextMenu),
             // Deliberately unlike the original (Ctrl+F1, Ctrl+F2 and
             // Ctrl+Shift+F1 there, none of them here): F9 goes through all
             // views of the panel, the terminal included (Jirka's wish).

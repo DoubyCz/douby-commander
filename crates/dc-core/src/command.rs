@@ -77,6 +77,9 @@ pub enum Command {
     FileProperties,
     /// File > Change Attributes: the same window, on its page of permissions.
     SetFileProperties,
+    /// Shift+F10, the Menu key: the context menu of the item under the
+    /// cursor, as a right click on it.
+    ContextMenu,
     /// F7: create a directory in the active panel.
     MakeDir,
     /// Shift+F9: the desktop's terminal, in its own window, in the
@@ -163,7 +166,7 @@ impl TrashChoice {
 
 impl Command {
     /// All commands with default parameters, for listings and for parsing.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 58] = [
         Self::Open,
         Self::ChangeDirToParent,
         Self::FocusSwap,
@@ -189,6 +192,7 @@ impl Command {
         Self::CalculateSpace,
         Self::FileProperties,
         Self::SetFileProperties,
+        Self::ContextMenu,
         Self::MakeDir,
         Self::RunTerm,
         Self::Delete { trash: TrashChoice::Setting },
@@ -252,6 +256,7 @@ impl Command {
             Self::CalculateSpace => "cm_CalculateSpace",
             Self::FileProperties => "cm_FileProperties",
             Self::SetFileProperties => "cm_SetFileProperties",
+            Self::ContextMenu => "cm_ContextMenu",
             Self::MakeDir => "cm_MakeDir",
             Self::RunTerm => "cm_RunTerm",
             Self::Delete { .. } => "cm_Delete",

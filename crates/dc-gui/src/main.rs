@@ -2,6 +2,7 @@ mod about;
 mod addons;
 mod audio_stream;
 mod commander;
+mod context_menu;
 mod copy_dialog;
 mod date_time;
 mod dialogs;

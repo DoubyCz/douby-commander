@@ -29,6 +29,7 @@ pub fn shortcut(key: gdk::Key, state: gdk::ModifierType) -> Option<Shortcut> {
         gdk::Key::KP_Subtract => Key::NumMinus,
         gdk::Key::KP_Multiply => Key::NumMultiply,
         gdk::Key::KP_Divide => Key::NumDivide,
+        gdk::Key::Menu => Key::Menu,
         other => function_key(other).or_else(|| {
             // With Shift held GTK already reports the shifted character
             // (`A`, but also `!` for Shift+1 on a US layout).
@@ -108,6 +109,7 @@ pub fn accelerator(shortcut: &Shortcut) -> Option<String> {
         Key::NumMinus => "KP_Subtract".into(),
         Key::NumMultiply => "KP_Multiply".into(),
         Key::NumDivide => "KP_Divide".into(),
+        Key::Menu => "Menu".into(),
     };
     let m = shortcut.modifiers;
     let mut accel = String::new();

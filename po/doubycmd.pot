@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-09 07:06+0100\n"
+"POT-Creation-Date: 2026-12-12 09:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -70,12 +70,12 @@ msgstr ""
 msgid "encrypted folders of gocryptfs unlocked from the bar above a panel"
 msgstr ""
 
-#: crates/dc-core/src/command.rs:340
+#: crates/dc-core/src/command.rs:345
 #, rust-format
 msgid "Unknown command {command}"
 msgstr ""
 
-#: crates/dc-core/src/command.rs:342
+#: crates/dc-core/src/command.rs:347
 #, rust-format
 msgid "Command {command} does not accept parameter {param}"
 msgstr ""
@@ -323,7 +323,7 @@ msgid ""
 "{total_files}, folders: {selected_dirs} of {total_dirs}"
 msgstr ""
 
-#: crates/dc-core/src/keymap.rs:167
+#: crates/dc-core/src/keymap.rs:170
 #, rust-format
 msgid "Invalid shortcut {shortcut}"
 msgstr ""
@@ -582,7 +582,7 @@ msgstr ""
 
 #: crates/dc-core/src/preview/tools.rs:174
 #: crates/dc-gui/src/find_files/results.rs:105
-#: crates/dc-gui/src/multi_rename.rs:338 crates/dc-gui/src/panel_view.rs:41
+#: crates/dc-gui/src/multi_rename.rs:338 crates/dc-gui/src/panel_view.rs:45
 msgid "Date"
 msgstr ""
 
@@ -667,12 +667,12 @@ msgstr ""
 msgid "{count} bytes of binary data"
 msgstr ""
 
-#: crates/dc-core/src/source_bookmarks.rs:204
+#: crates/dc-core/src/source_bookmarks.rs:214
 #, rust-format
 msgid "Source bookmarks in {path} cannot be used"
 msgstr ""
 
-#: crates/dc-core/src/source_bookmarks.rs:309
+#: crates/dc-core/src/source_bookmarks.rs:319
 #, rust-format
 msgid ""
 "Source bookmarks of Douby Commander, converted from {file}.\n"
@@ -848,77 +848,234 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:227
+#: crates/dc-gui/src/commander.rs:228
 msgid ""
 "No terminal found. Install xdg-terminal-exec or set the TERMINAL variable."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:230
+#: crates/dc-gui/src/commander.rs:231
 msgid "Cannot run the terminal"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:393
+#: crates/dc-gui/src/commander.rs:394
 msgid "This does not work in a list of items found by a search."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:576 crates/dc-gui/src/multi_rename.rs:555
-#: crates/dc-gui/src/panel_view.rs:531
+#: crates/dc-gui/src/commander.rs:583 crates/dc-gui/src/multi_rename.rs:555
+#: crates/dc-gui/src/panel_view.rs:620
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:693 crates/dc-gui/src/panel_view.rs:709
+#: crates/dc-gui/src/commander.rs:700 crates/dc-gui/src/panel_view.rs:798
 #, rust-format
 msgid "{path} is not a directory."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:896
+#: crates/dc-gui/src/commander.rs:903
 #, rust-format
 msgid "Delete selected \"{name}\" into trash can?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:898
+#: crates/dc-gui/src/commander.rs:905
 #, rust-format
 msgid "Delete selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:906
+#: crates/dc-gui/src/commander.rs:913
 #, rust-format
 msgid "Delete {count} selected file/directory into trash can?"
 msgid_plural "Delete {count} selected files/directories into trash can?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:911
+#: crates/dc-gui/src/commander.rs:918
 #, rust-format
 msgid "Delete {count} selected file/directory?"
 msgid_plural "Delete {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:953
+#: crates/dc-gui/src/commander.rs:960
 #, rust-format
 msgid "Copy selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:953
+#: crates/dc-gui/src/commander.rs:960
 #, rust-format
 msgid "Rename/move selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:959
+#: crates/dc-gui/src/commander.rs:966
 #, rust-format
 msgid "Copy {count} selected file/directory?"
 msgid_plural "Copy {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:962
+#: crates/dc-gui/src/commander.rs:969
 #, rust-format
 msgid "Rename/move {count} selected file/directory?"
 msgid_plural "Rename/move {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/dc-gui/src/context_menu.rs:43
+msgctxt "context menu"
+msgid "Open"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:44
+msgctxt "context menu"
+msgid "Quick View"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:46 crates/dc-gui/src/context_menu.rs:56
+msgctxt "context menu"
+msgid "Copy..."
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:47 crates/dc-gui/src/context_menu.rs:57
+msgctxt "context menu"
+msgid "Move..."
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:48
+msgctxt "context menu"
+msgid "Rename"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:49 crates/dc-gui/src/context_menu.rs:59
+msgctxt "context menu"
+msgid "Delete"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:52
+msgctxt "context menu"
+msgid "Cut"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:53
+msgctxt "context menu"
+msgid "Copy to Clipboard"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:58
+msgctxt "context menu"
+msgid "Multi-Rename..."
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:62
+msgctxt "context menu"
+msgid "Pack..."
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:63 crates/dc-gui/src/context_menu.rs:244
+msgctxt "context menu"
+msgid "Calculate Occupied Space"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:64 crates/dc-gui/src/context_menu.rs:256
+msgctxt "context menu"
+msgid "Add to Stash"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:66
+msgctxt "context menu"
+msgid "Properties"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:68
+msgctxt "context menu"
+msgid "Name"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:69
+msgctxt "context menu"
+msgid "Extension"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:70
+msgctxt "context menu"
+msgid "Size"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:71
+msgctxt "context menu"
+msgid "Date"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:72
+msgctxt "context menu"
+msgid "Attributes"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:74
+msgctxt "context menu"
+msgid "Reverse Order"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:76
+msgctxt "context menu"
+msgid "Directory"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:77
+msgctxt "context menu"
+msgid "File"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:185
+#, rust-format
+msgid "Marked: {count} item"
+msgid_plural "Marked: {count} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/dc-gui/src/context_menu.rs:247
+msgctxt "context menu"
+msgid "Pack Here..."
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:250
+msgctxt "context menu"
+msgid "Extract Here..."
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:269
+msgctxt "context menu"
+msgid "Refresh"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:270
+msgctxt "context menu"
+msgid "Sort By"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:271
+msgctxt "context menu"
+msgid "Paste"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:273
+msgctxt "context menu"
+msgid "New"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:302
+msgctxt "context menu"
+msgid "Other Application..."
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:304
+msgctxt "context menu"
+msgid "Open With"
+msgstr ""
+
+#: crates/dc-gui/src/context_menu.rs:313 crates/dc-gui/src/panel_view.rs:2191
+#, rust-format
+msgid "Cannot open {path}"
+msgstr ""
 
 #: crates/dc-gui/src/copy_dialog.rs:37
 msgctxt "when file exists"
@@ -1225,7 +1382,7 @@ msgstr ""
 
 #: crates/dc-gui/src/find_files/advanced.rs:131
 #: crates/dc-gui/src/find_files/results.rs:104
-#: crates/dc-gui/src/panel_view.rs:40
+#: crates/dc-gui/src/panel_view.rs:44
 msgid "Size"
 msgstr ""
 
@@ -1344,7 +1501,7 @@ msgstr ""
 
 #: crates/dc-gui/src/find_files/results.rs:102
 #: crates/dc-gui/src/multi_rename.rs:298 crates/dc-gui/src/multi_rename.rs:309
-#: crates/dc-gui/src/panel_view.rs:38
+#: crates/dc-gui/src/panel_view.rs:42
 msgid "Name"
 msgstr ""
 
@@ -1605,33 +1762,33 @@ msgstr ""
 msgid "Earlier texts"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:105
+#: crates/dc-gui/src/main.rs:108
 msgid "[PATH] | [LEFT RIGHT]"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:107
+#: crates/dc-gui/src/main.rs:110
 msgid ""
 "A path alone is shown in the active panel (the left one at start), two paths "
 "in the left and the right panel."
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:109
+#: crates/dc-gui/src/main.rs:112
 msgid "PATH"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:111
+#: crates/dc-gui/src/main.rs:114
 msgid "Path for the left panel"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:112
+#: crates/dc-gui/src/main.rs:115
 msgid "Path for the right panel"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:113
+#: crates/dc-gui/src/main.rs:116
 msgid "Active panel: L (left) or R (right)"
 msgstr ""
 
-#: crates/dc-gui/src/main.rs:128
+#: crates/dc-gui/src/main.rs:131
 #, rust-format
 msgid "Not a local path: {path}"
 msgstr ""
@@ -2559,30 +2716,30 @@ msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:39
+#: crates/dc-gui/src/panel_view.rs:43
 msgid "Ext"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:42
+#: crates/dc-gui/src/panel_view.rs:46
 msgid "Attr"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:544
+#: crates/dc-gui/src/panel_view.rs:633
 #, rust-format
 msgid "{name} already exists."
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:550 crates/dc-ops/src/transfer.rs:850
+#: crates/dc-gui/src/panel_view.rs:639 crates/dc-ops/src/transfer.rs:850
 #, rust-format
 msgid "Cannot rename file {from} to {to}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:695
+#: crates/dc-gui/src/panel_view.rs:784
 #, rust-format
 msgid "Create ({count}) and go"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:698
+#: crates/dc-gui/src/panel_view.rs:787
 #, rust-format
 msgid "{count} directory will be created"
 msgid_plural "{count} directories will be created"
@@ -2590,44 +2747,39 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: Pango markup, <s> is struck through; keep the tags.
-#: crates/dc-gui/src/panel_view.rs:705
+#: crates/dc-gui/src/panel_view.rs:794
 #, rust-format
 msgid "<s>Create</s> ({count}) and go"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:710 crates/dc-gui/src/panel_view.rs:713
+#: crates/dc-gui/src/panel_view.rs:799 crates/dc-gui/src/panel_view.rs:802
 msgid "Go"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:1180
+#: crates/dc-gui/src/panel_view.rs:1340
 msgid "To browse an archive inside an archive, copy it out first."
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:1184
+#: crates/dc-gui/src/panel_view.rs:1344
 msgid "Reading the archive…"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:1764
+#: crates/dc-gui/src/panel_view.rs:2009
 #, rust-format
 msgid "Search result: {path}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:1905
+#: crates/dc-gui/src/panel_view.rs:2150
 #, rust-format
 msgid "(SEARCH: {text})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:1946
-#, rust-format
-msgid "Cannot open {path}"
-msgstr ""
-
-#: crates/dc-gui/src/panel_view.rs:2171
+#: crates/dc-gui/src/panel_view.rs:2591
 #, rust-format
 msgid "You may not create directories in {path}."
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2177
+#: crates/dc-gui/src/panel_view.rs:2597
 msgid "Archives can only be browsed so far."
 msgstr ""
 
@@ -3181,7 +3333,7 @@ msgid "Cannot delete directory {path}"
 msgstr ""
 
 #: crates/dc-ops/src/delete.rs:147 crates/dc-ops/src/transfer.rs:476
-#: crates/dc-vfs/src/lib.rs:104
+#: crates/dc-vfs/src/lib.rs:105
 #, rust-format
 msgid "Can not delete file {path}"
 msgstr ""
@@ -3205,7 +3357,7 @@ msgid "Extracting"
 msgstr ""
 
 #: crates/dc-ops/src/extract.rs:66 crates/dc-ops/src/transfer.rs:726
-#: crates/dc-vfs/src/lib.rs:103
+#: crates/dc-vfs/src/lib.rs:104
 #, rust-format
 msgid "Can not create directory {path}!"
 msgstr ""
@@ -3389,7 +3541,7 @@ msgstr ""
 msgid "Cannot copy special file {path}"
 msgstr ""
 
-#: crates/dc-ops/src/transfer.rs:917 crates/dc-vfs/src/lib.rs:100
+#: crates/dc-ops/src/transfer.rs:917 crates/dc-vfs/src/lib.rs:101
 #, rust-format
 msgid "Cannot read {path}"
 msgstr ""
@@ -3461,27 +3613,27 @@ msgstr ""
 msgid "Cannot unmount {path}: {reason}"
 msgstr ""
 
-#: crates/dc-vfs/src/lib.rs:99
+#: crates/dc-vfs/src/lib.rs:100
 #, rust-format
 msgid "Cannot read directory {path}"
 msgstr ""
 
-#: crates/dc-vfs/src/lib.rs:102
+#: crates/dc-vfs/src/lib.rs:103
 #, rust-format
 msgid "Directory {path} exists!"
 msgstr ""
 
-#: crates/dc-vfs/src/lib.rs:105
+#: crates/dc-vfs/src/lib.rs:106
 #, rust-format
 msgid "Can not delete \"{path}\" to trash!"
 msgstr ""
 
-#: crates/dc-vfs/src/lib.rs:106
+#: crates/dc-vfs/src/lib.rs:107
 #, rust-format
 msgid "Cannot read archive {path}"
 msgstr ""
 
-#: crates/dc-vfs/src/lib.rs:107
+#: crates/dc-vfs/src/lib.rs:108
 #, rust-format
 msgid "Cannot change {path}, archives are read-only for now"
 msgstr ""

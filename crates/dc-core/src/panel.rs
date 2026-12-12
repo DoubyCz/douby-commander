@@ -24,6 +24,23 @@ pub struct Panel {
     /// panel"): their paths; `path` is then the directory they are shown
     /// under, where `..` goes back to.
     found: Option<Vec<PathBuf>>,
+    /// What [`Panel::targets`] gives, set for one command of the context
+    /// menu and back to [`TargetScope::Marked`] after it.
+    scope: TargetScope,
+}
+
+/// What a command works on (see [`Panel::targets`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TargetScope {
+    /// The marked items, or the one under the cursor when nothing is
+    /// marked: the keyboard, the menu bar, the bulk part of the context menu.
+    #[default]
+    Marked,
+    /// Only the item under the cursor, whatever is marked: the context
+    /// menu of one item.
+    Cursor,
+    /// None: the directory shown itself (its context menu).
+    Directory,
 }
 
 /// Running Shift+PgUp/PgDn/Home/End or Shift+click selection.
@@ -92,7 +109,13 @@ impl Panel {
             range: None,
             held_mark: None,
             found: None,
+            scope: TargetScope::Marked,
         }
+    }
+
+    /// What [`Panel::targets`] gives until set back.
+    pub fn set_scope(&mut self, scope: TargetScope) {
+        self.scope = scope;
     }
 
     #[must_use]
@@ -246,14 +269,18 @@ impl Panel {
     }
 
     /// What file operations work on: the marked items, or the item under
-    /// the cursor when nothing is marked. Never `..`.
+    /// the cursor when nothing is marked; as the scope says. Never `..`.
     #[must_use]
     pub fn targets(&self) -> Vec<&FileItem> {
-        let marked: Vec<&FileItem> = self.items.iter().filter(|item| item.selected).collect();
-        if !marked.is_empty() {
-            return marked;
+        let current = || self.current_item().filter(|item| !item.is_parent()).into_iter().collect();
+        match self.scope {
+            TargetScope::Directory => Vec::new(),
+            TargetScope::Cursor => current(),
+            TargetScope::Marked => {
+                let marked: Vec<&FileItem> = self.items.iter().filter(|item| item.selected).collect();
+                if marked.is_empty() { current() } else { marked }
+            }
         }
-        self.current_item().filter(|item| !item.is_parent()).into_iter().collect()
     }
 
     /// F7 offers the name under the cursor, without extension for files,
@@ -988,6 +1015,14 @@ mod tests {
 
         panel.select_range_to(3, true);
         panel.set_cursor(4);
+        assert_eq!(names(&panel), ["f01", "f02"]);
+
+        // The context menu of one item, of the directory.
+        panel.set_scope(TargetScope::Cursor);
+        assert_eq!(names(&panel), ["f03"]);
+        panel.set_scope(TargetScope::Directory);
+        assert!(panel.targets().is_empty());
+        panel.set_scope(TargetScope::Marked);
         assert_eq!(names(&panel), ["f01", "f02"]);
     }
 

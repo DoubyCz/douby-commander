@@ -45,6 +45,9 @@ the icons view.*
   Esc closes it, Tab closes it and goes to the other panel
 - Enter and F4 open a file in its default application, Shift+F4 offers the applications
   that can open it
+- A right click (or Shift+F10, the Menu key) opens a context menu: for the item clicked,
+  with a part for all marked items when it is one of them; beside the items, for the
+  directory itself. Items not done yet are shown disabled
 - F5 copy and F6 move, with the questions and options of the original, a progress
   window, pause, and queues
 - Shift+F6 or F2 renames the file under the cursor right in the list

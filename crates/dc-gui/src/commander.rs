@@ -30,7 +30,7 @@ use crate::panel_view::{PanelView, ViewMode, not_in_archives};
 use crate::quick_view::QuickView;
 use crate::splitter::Splitter;
 use crate::settings::Settings;
-use crate::{about, dialogs, keys, menu, multi_rename, properties};
+use crate::{about, context_menu, dialogs, keys, menu, multi_rename, properties};
 
 pub struct Commander {
     panels: [Rc<PanelView>; 2],
@@ -216,6 +216,7 @@ impl Commander {
             Command::Search => self.search(),
             Command::CalculateSpace => panel.calculate_space(),
             Command::FileProperties => self.properties(properties::Page::General),
+            Command::ContextMenu => context_menu::show(self, self.active.get(), true, panel.cursor_area()),
             Command::SetFileProperties => self.properties(properties::Page::Permissions),
             Command::Addons => self.addons.overview(panel.window().as_ref()),
             Command::MakeDir => self.make_dir(),
@@ -432,6 +433,12 @@ impl Commander {
         });
         self.quick_view.widget().add_controller(focus);
         for (side, panel) in self.panels.iter().enumerate() {
+            let weak = Rc::downgrade(self);
+            panel.connect_context_menu(move |on_item, at| {
+                if let Some(this) = weak.upgrade() {
+                    context_menu::show(&this, side, on_item, Some(at));
+                }
+            });
             let weak = Rc::downgrade(self);
             panel.connect_cursor_changed(move || {
                 if let Some(this) = weak.upgrade()
