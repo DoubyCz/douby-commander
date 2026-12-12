@@ -14,11 +14,11 @@ use crate::texts;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
-/// F7: asks for the name of a new directory, prefilled with `suggestion`
-/// selected as a whole, so typing replaces it. `on_ok` gets the text as
-/// typed; an empty text means nothing to do and is up to the caller.
-pub fn ask_new_directory(parent: Option<&gtk::Window>, suggestion: &str, on_ok: impl FnOnce(String) + 'static) {
-    ask_text(parent, &gettext("Create new directory"), &gettext("_Input new directory name:"), suggestion, on_ok);
+/// F7: asks for the name of a new directory, the entry empty. `on_ok`
+/// gets the text as typed; an empty text means nothing to do and is up
+/// to the caller.
+pub fn ask_new_directory(parent: Option<&gtk::Window>, on_ok: impl FnOnce(String) + 'static) {
+    ask_text(parent, &gettext("Create new directory"), &gettext("_Input new directory name:"), "", on_ok);
 }
 
 /// Asks for a text: `title` of the window, `prompt` above the entry

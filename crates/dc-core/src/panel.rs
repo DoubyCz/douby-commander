@@ -283,18 +283,6 @@ impl Panel {
         }
     }
 
-    /// F7 offers the name under the cursor, without extension for files,
-    /// as `cm_MakeDir` of the original does.
-    #[must_use]
-    pub fn new_directory_suggestion(&self) -> String {
-        match self.current_item() {
-            Some(item) if item.is_parent() => String::new(),
-            Some(item) if item.is_directory_like() => item.display_name().to_owned(),
-            Some(item) => item.name_no_ext().to_owned(),
-            None => String::new(),
-        }
-    }
-
     /// Enter: opens a directory, goes up on `..`, reports a file to open.
     ///
     /// # Errors
@@ -1024,20 +1012,6 @@ mod tests {
         assert!(panel.targets().is_empty());
         panel.set_scope(TargetScope::Marked);
         assert_eq!(names(&panel), ["f01", "f02"]);
-    }
-
-    #[test]
-    fn new_directory_suggestion_follows_the_original() {
-        let tmp = fixture();
-        let mut panel = Panel::new(PathBuf::new());
-        panel.load(&LocalFs, tmp.path().to_owned(), None).unwrap();
-        let suggestion = |panel: &mut Panel, index| {
-            panel.set_cursor(index);
-            panel.new_directory_suggestion()
-        };
-        assert_eq!(suggestion(&mut panel, 0), ""); // ..
-        assert_eq!(suggestion(&mut panel, 1), "docs");
-        assert_eq!(suggestion(&mut panel, 2), "big"); // big.bin
     }
 
     #[test]

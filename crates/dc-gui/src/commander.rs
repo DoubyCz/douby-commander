@@ -657,15 +657,14 @@ impl Commander {
         });
     }
 
-    /// F7, `cm_MakeDir`.
+    /// F7, `cm_MakeDir`. The name starts empty: the original offers the
+    /// one under the cursor, which says nothing about a new directory
+    /// (Jirka 12. 12. 2026).
     fn make_dir(self: &Rc<Self>) {
         let panel = Rc::clone(self.active());
-        let (dir, suggestion) = {
-            let state = panel.panel();
-            (state.path().to_owned(), state.new_directory_suggestion())
-        };
+        let dir = panel.path();
         let this = Rc::downgrade(self);
-        dialogs::ask_new_directory(panel.window().as_ref(), &suggestion, move |name| {
+        dialogs::ask_new_directory(panel.window().as_ref(), move |name| {
             let Some(this) = this.upgrade() else { return };
             let name = name.trim();
             if !name.is_empty() {
