@@ -25,7 +25,7 @@ const SLIDE: Duration = Duration::from_millis(250);
 
 /// How far from the divider the mouse has to be in the other panel to show
 /// it (Jirka: the divider must stay easy to take).
-const PEEK_CLEARANCE: f64 = 20.0;
+const PEEK_CLEARANCE: f64 = 40.0;
 
 /// After a slide, how long a press moving the mouse is still no drag of a
 /// row: the click that brought the panel into view.
