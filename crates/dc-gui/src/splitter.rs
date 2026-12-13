@@ -3,9 +3,11 @@
 //! click sets 50:50. The ratio, not the pixel position, stays when the
 //! window is resized.
 //!
-//! In a window narrower than both panels need (half the screen), the
-//! panels slide sideways: the active one is shown whole, of the other one
-//! the part that fits, still to look into and drop onto.
+//! A panel never gets narrower than it can be: when the window is too
+//! narrow for both, or the divider is dragged so far that the other panel
+//! would have less, that panel goes out of the window and the panels slide
+//! sideways: the active one is shown whole, of the other one the part that
+//! fits, still to look into and drop onto (see [`Widths`]).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -69,6 +71,33 @@ impl Ratio {
     }
 }
 
+/// Widths of the two panels: where the divider is, as long as each panel
+/// keeps its minimum. A panel the divider would make narrower keeps it and
+/// goes out of the window instead; the panels are wider than the window
+/// then, and slide (`Splitter::reveal`). Nothing to switch on or off: once
+/// they fit again, nothing slides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Widths {
+    left: i32,
+    right: i32,
+}
+
+impl Widths {
+    /// `view` the width of the window's part for the panels, `handle` the
+    /// divider's, `min` the minimum widths of the panels.
+    fn of(view: i32, handle: i32, ratio: Ratio, min: (i32, i32)) -> Self {
+        let shared = (view - handle).max(0);
+        let divider = ratio.position(shared).unwrap_or(shared / 2);
+        Self { left: divider.max(min.0), right: (shared - divider).max(min.1) }
+    }
+
+    /// Where the divider is in the window: the left panel, pushed out to
+    /// the left, shows only its end.
+    fn divider_in_view(self, view: i32, handle: i32, ratio: Ratio) -> i32 {
+        ratio.position((view - handle).max(0)).unwrap_or(0).min(self.left)
+    }
+}
+
 pub struct Splitter {
     paned: gtk::Paned,
     /// Around the paned: slides the panels when the window is too narrow
@@ -77,14 +106,13 @@ pub struct Splitter {
     /// The panel kept in view (0 left, 1 right): the active one.
     shown: Cell<usize>,
     slide: RefCell<Option<adw::TimedAnimation>>,
-    /// Share of the left panel of the width both panels share
-    /// (`FMainSplitterPos` of the original).
+    /// Where the divider is in the width both panels share in the window
+    /// (`FMainSplitterPos` of the original); see [`Widths`].
     ratio: Cell<Ratio>,
-    /// Set while the position is changed by us, not by the user.
-    adjusting: Cell<bool>,
     hint: gtk::Popover,
     hint_label: gtk::Label,
-    dragging: Cell<bool>,
+    /// While the divider is dragged: where on the handle it was taken.
+    grab: Cell<Option<f64>>,
 }
 
 impl Splitter {
@@ -122,10 +150,9 @@ impl Splitter {
             shown: Cell::new(0),
             slide: RefCell::default(),
             ratio: Cell::new(Ratio::HALF),
-            adjusting: Cell::new(false),
             hint,
             hint_label,
-            dragging: Cell::new(false),
+            grab: Cell::new(None),
         });
         splitter.connect_signals();
         splitter
@@ -181,8 +208,10 @@ impl Splitter {
     }
 
     fn connect_signals(self: &Rc<Self>) {
-        // A new width of the window: the active panel stays shown whole,
-        // at once (a slide on the way is left to finish).
+        // A new width of the window (its part for the panels) or of the
+        // panels: lay them out again, right after the layout that told it
+        // (a new size does not take effect during one). The panel kept in
+        // view stays shown whole, at once (a slide on the way finishes).
         let weak = Rc::downgrade(self);
         self.scroller.hadjustment().connect_changed(move |adjustment| {
             let Some(splitter) = weak.upgrade() else { return };
@@ -190,14 +219,7 @@ impl Splitter {
             if !sliding {
                 adjustment.set_value(Self::target(adjustment, splitter.shown.get()));
             }
-        });
-
-        // A new size (first layout, window resized): keep the ratio. The
-        // notification comes during layout, where a new position does not
-        // take effect, hence right after it.
-        let weak = Rc::downgrade(self);
-        self.paned.connect_notify_local(Some("max-position"), move |_, _| {
-            let weak = weak.clone();
+            let weak = Rc::downgrade(&splitter);
             glib::idle_add_local_once(move || {
                 if let Some(splitter) = weak.upgrade() {
                     splitter.apply();
@@ -205,39 +227,37 @@ impl Splitter {
             });
         });
 
-        // Moved by the user: remember the ratio and show it. GTK moves the
-        // divider by itself while laying out; only a drag is the user's ratio.
-        let weak = Rc::downgrade(self);
-        self.paned.connect_notify_local(Some("position"), move |paned, _| {
-            let Some(splitter) = weak.upgrade() else { return };
-            if splitter.adjusting.get() || !splitter.dragging.get() {
-                return;
-            }
-            if let Some(ratio) = Ratio::of(paned.position(), splitter.shared_width()) {
-                splitter.ratio.set(ratio);
-            }
-            splitter.show_hint();
-        });
-
-        // The paned handles the drag itself; this only follows it.
+        // The drag of the divider is ours, taken on the way down to the
+        // paned (capture on the scroller): the paned's own would stop at
+        // the minimum width of a panel, ours pushes that panel out of the
+        // window. Coordinates of the scroller, which does not slide.
         let drag = gtk::GestureDrag::new();
         drag.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);
-        drag.connect_drag_begin(move |_, x, _| {
-            if let Some(splitter) = weak.upgrade()
-                && splitter.on_handle(x)
-            {
-                splitter.dragging.set(true);
+        drag.connect_drag_begin(move |drag, x, _| {
+            let Some(splitter) = weak.upgrade() else { return };
+            let on_paned = x + splitter.scroller.hadjustment().value();
+            if splitter.on_handle(on_paned) {
+                drag.set_state(gtk::EventSequenceState::Claimed);
+                splitter.grab.set(Some(on_paned - f64::from(splitter.paned.position())));
+            } else {
+                drag.set_state(gtk::EventSequenceState::Denied);
             }
+        });
+        let weak = Rc::downgrade(self);
+        drag.connect_drag_update(move |drag, offset_x, _| {
+            let Some(splitter) = weak.upgrade() else { return };
+            let (Some(grab), Some((start_x, _))) = (splitter.grab.get(), drag.start_point()) else { return };
+            splitter.drag_to(start_x + offset_x - grab);
         });
         let weak = Rc::downgrade(self);
         drag.connect_drag_end(move |_, _, _| {
             if let Some(splitter) = weak.upgrade() {
-                splitter.dragging.set(false);
+                splitter.grab.set(None);
                 splitter.hint.popdown();
             }
         });
-        self.paned.add_controller(drag);
+        self.scroller.add_controller(drag.clone());
 
         let click = gtk::GestureClick::new();
         click.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -245,34 +265,70 @@ impl Splitter {
         click.connect_pressed(move |_, presses, x, _| {
             if let Some(splitter) = weak.upgrade()
                 && presses == 2
-                && splitter.on_handle(x)
+                && splitter.on_handle(x + splitter.scroller.hadjustment().value())
             {
                 splitter.set_percent(50);
             }
         });
-        self.paned.add_controller(click);
+        self.scroller.add_controller(click.clone());
+        // One press, both gestures: the drag claiming it leaves the click
+        // its double click.
+        click.group_with(&drag);
     }
 
-    /// Puts the divider where the remembered ratio says, within what the
-    /// minimum widths of both panels allow.
+    /// The divider dragged to `x` in the window's part for the panels.
+    fn drag_to(&self, x: f64) {
+        let view = self.scroller.width();
+        let shared = (view - self.handle_width()).max(0);
+        #[expect(clippy::cast_possible_truncation, reason = "a position on screen")]
+        let Some(ratio) = Ratio::of(x.round() as i32, shared) else { return };
+        self.ratio.set(ratio);
+        // The panel growing is the one in view: the left one, unless the
+        // left one is pushed out to the left.
+        let widths = Widths::of(view, self.handle_width(), ratio, self.min_widths());
+        self.shown.set(usize::from(widths.divider_in_view(view, self.handle_width(), ratio) < widths.left));
+        self.apply();
+        self.show_hint();
+    }
+
+    /// Lays the panels out as [`Widths`] says for the window as it is.
     fn apply(&self) {
-        let Some(position) = self.ratio.get().position(self.shared_width()) else { return };
-        let (min, max) = (self.paned.min_position(), self.paned.max_position());
-        self.adjusting.set(true);
-        self.paned.set_position(position.clamp(min, max.max(min)));
-        self.adjusting.set(false);
+        let view = self.scroller.width();
+        if view <= 0 {
+            return;
+        }
+        let handle = self.handle_width();
+        let widths = Widths::of(view, handle, self.ratio.get(), self.min_widths());
+        let total = widths.left + handle + widths.right;
+        // Wider than the window: the panels slide. Otherwise the paned
+        // takes the window's width, as any other widget.
+        let request = if total > view { total } else { -1 };
+        if self.paned.width_request() != request {
+            self.paned.set_width_request(request);
+        }
+        if self.paned.position() != widths.left {
+            self.paned.set_position(widths.left);
+        }
+        let adjustment = self.scroller.hadjustment();
+        adjustment.set_value(Self::target(&adjustment, self.shown.get()));
+    }
+
+    fn min_widths(&self) -> (i32, i32) {
+        let min = |child: Option<gtk::Widget>| child.map_or(0, |child| child.measure(gtk::Orientation::Horizontal, -1).0);
+        (min(self.paned.start_child()), min(self.paned.end_child()))
     }
 
     /// Width of the handle: what the two panels do not get.
     fn handle_width(&self) -> i32 {
-        let child_width = |child: Option<gtk::Widget>| child.map_or(0, |child| child.width());
-        (self.paned.width() - child_width(self.paned.start_child()) - child_width(self.paned.end_child())).max(0)
-    }
-
-    /// Width the two panels share (`max-position` is not it: it leaves room
-    /// for the minimum width of the right panel).
-    fn shared_width(&self) -> i32 {
-        self.paned.width() - self.handle_width()
+        let (start, end) = (self.paned.start_child(), self.paned.end_child());
+        let mut child = self.paned.first_child();
+        while let Some(widget) = child {
+            if Some(&widget) != start.as_ref() && Some(&widget) != end.as_ref() && widget.type_().name() == "GtkPanedHandle" {
+                return widget.measure(gtk::Orientation::Horizontal, -1).0;
+            }
+            child = widget.next_sibling();
+        }
+        0
     }
 
     /// Whether `x` (paned coordinates) is on the divider, not in a panel.
@@ -303,6 +359,29 @@ impl Drop for Splitter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_panel_too_narrow_for_the_divider_goes_out_of_the_window() {
+        let min = (366, 366);
+        // Room for both: where the divider is, nothing slides.
+        assert_eq!(Widths::of(1905, 5, Ratio::HALF, min), Widths { left: 950, right: 950 });
+        assert_eq!(Widths::of(1905, 5, Ratio::from_percent(70), min), Widths { left: 1330, right: 570 });
+        // Dragged right past the minimum of the right panel: it keeps it,
+        // out of the window on the right (1000 + 5 + 366 > 1005).
+        let pushed = Widths::of(1005, 5, Ratio::from_percent(80), min);
+        assert_eq!(pushed, Widths { left: 800, right: 366 });
+        assert_eq!(pushed.divider_in_view(1005, 5, Ratio::from_percent(80)), 800);
+        // Dragged left past the minimum of the left panel: it goes out on
+        // the left, the divider stays where it was dragged.
+        let pushed = Widths::of(1005, 5, Ratio::from_percent(20), min);
+        assert_eq!(pushed, Widths { left: 366, right: 800 });
+        assert_eq!(pushed.divider_in_view(1005, 5, Ratio::from_percent(20)), 200);
+        // Back to a share both fit in: nothing slides any more.
+        let back = Widths::of(1005, 5, Ratio::HALF, min);
+        assert_eq!(back.left + 5 + back.right, 1005);
+        // A window narrower than both minimums: both keep them.
+        assert_eq!(Widths::of(600, 5, Ratio::HALF, min), Widths { left: 366, right: 366 });
+    }
 
     #[test]
     fn ratio_and_position_convert_both_ways() {
