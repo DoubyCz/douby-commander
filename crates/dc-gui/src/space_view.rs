@@ -39,10 +39,15 @@ const SCAN_TICK: Duration = Duration::from_millis(200);
 const FRAME_MIN_WIDTH: f64 = 48.0;
 const FRAME_MIN_HEIGHT: f64 = 36.0;
 /// Height of the name of a framed directory.
-const HEADER: f64 = 15.0;
-/// A block shows its name when it is at least this large.
-const LABEL_MIN_WIDTH: f64 = 44.0;
-const LABEL_MIN_HEIGHT: f64 = 16.0;
+const HEADER: f64 = 13.0;
+/// The names on the map are this much of the theme's font: more fit.
+const FONT_SCALE: f64 = 0.8;
+/// A block shows its name when it is at least this large...
+const LABEL_MIN_WIDTH: f64 = 24.0;
+const LABEL_MIN_HEIGHT: f64 = 12.0;
+/// ...and only so much of it that this many characters are left, else
+/// none (a name cut to "m… 3d" says nothing; the tooltip has it whole).
+const LABEL_MIN_CHARS: usize = 5;
 /// Smaller than this, nothing is drawn (it shows as its parent).
 const VISIBLE: f64 = 2.0;
 
@@ -297,6 +302,16 @@ impl SpaceView {
         });
         self.area.add_controller(motion);
 
+        // The whole name, which the map may not have room for.
+        self.area.set_has_tooltip(true);
+        let weak = Rc::downgrade(self);
+        self.area.connect_query_tooltip(move |_, x, y, _, tooltip| {
+            let Some(view) = weak.upgrade() else { return false };
+            let Some(text) = view.hit(f64::from(x), f64::from(y)).and_then(|path| view.tooltip(&path)) else { return false };
+            tooltip.set_text(Some(&text));
+            true
+        });
+
         // Left: into a directory; right: back out.
         let click = gtk::GestureClick::builder().button(0).build();
         let weak = Rc::downgrade(self);
@@ -350,6 +365,30 @@ impl SpaceView {
         Some(format!("{} · {}", names.join("/"), format::size(node.size)))
     }
 
+    /// The item at `path` for its tooltip: its name, its size and, of a
+    /// directory, what is in it; below, where it is.
+    fn tooltip(&self, path: &[usize]) -> Option<String> {
+        let tree = self.tree.borrow();
+        let mut node = zoomed(tree.as_ref()?, &self.zoom.borrow())?;
+        let mut names: Vec<String> = Vec::new();
+        for &index in path {
+            node = node.children.get(index)?;
+            names.push(node.name.clone());
+        }
+        let size = format::size(node.size);
+        let headline = match node.kind {
+            Kind::Rest(count) => format!("{} · {size}", rest_name(count)),
+            Kind::File => format!("{} · {size}", node.name),
+            Kind::Directory => {
+                let count = node.children.iter().map(|child| if let Kind::Rest(count) = child.kind { count } else { 1 }).sum::<u64>();
+                let items = fill(&ngettext("{count} item", "{count} items", plural_count(usize::try_from(count).unwrap_or(usize::MAX))), &[("count", &count)]);
+                format!("{} · {size} · {items}", node.name)
+            }
+        };
+        names.pop();
+        Some(if names.is_empty() { headline } else { format!("{headline}\n{}", names.join("/")) })
+    }
+
     fn with_node<T>(&self, path: &[usize], read: impl FnOnce(&Node) -> T) -> Option<T> {
         let tree = self.tree.borrow();
         let mut node = zoomed(tree.as_ref()?, &self.zoom.borrow())?;
@@ -375,7 +414,7 @@ impl SpaceView {
         let zoom = self.zoom.borrow();
         if let Some(node) = tree.as_ref().and_then(|tree| zoomed(tree, &zoom)) {
             let colors = Colors::of(area);
-            let painter = Painter { cairo, colors: &colors, area };
+            let painter = Painter { cairo, colors: &colors, area, font: small_font(area) };
             let whole = Rect { x: 0.0, y: 0.0, width, height };
             painter.children(node, whole, 0, &mut Vec::new(), &mut hits);
             if let Some(hovered) = self.hovered.borrow().as_ref()
@@ -386,6 +425,19 @@ impl SpaceView {
         }
         self.hits.replace(hits);
     }
+}
+
+/// The font of the theme at [`FONT_SCALE`] of its size.
+fn small_font(area: &gtk::DrawingArea) -> gtk::pango::FontDescription {
+    let mut font = area.pango_context().font_description().unwrap_or_default();
+    #[expect(clippy::cast_possible_truncation, reason = "a font size")]
+    let size = (f64::from(font.size()) * FONT_SCALE) as i32;
+    if font.is_size_absolute() {
+        font.set_absolute_size(f64::from(size));
+    } else {
+        font.set_size(size);
+    }
+    font
 }
 
 /// "123 small items": what the items taken together are called.
@@ -424,6 +476,8 @@ struct Painter<'a> {
     cairo: &'a gtk::cairo::Context,
     colors: &'a Colors,
     area: &'a gtk::DrawingArea,
+    /// The theme's font, smaller: more names fit.
+    font: gtk::pango::FontDescription,
 }
 
 impl Painter<'_> {
@@ -465,7 +519,7 @@ impl Painter<'_> {
         let _ = self.cairo.stroke();
 
         if framed {
-            self.label(&node.name, Rect { x: rect.x + 3.0, y: rect.y + 1.0, width: rect.width - 6.0, height: HEADER }, true);
+            self.label(&node.name, None, Rect { x: rect.x + 3.0, y: rect.y + 1.0, width: rect.width - 6.0, height: HEADER }, true);
             let inner = Rect { x: rect.x + 2.0, y: rect.y + HEADER + 1.0, width: rect.width - 4.0, height: rect.height - HEADER - 3.0 };
             self.children(node, inner, depth + 1, path, hits);
         } else if rect.width >= LABEL_MIN_WIDTH && rect.height >= LABEL_MIN_HEIGHT {
@@ -473,33 +527,65 @@ impl Painter<'_> {
                 Kind::Rest(count) => rest_name(count),
                 _ => node.name.clone(),
             };
-            let text = if rect.height >= LABEL_MIN_HEIGHT * 2.2 { format!("{name}\n{}", format::size(node.size)) } else { name };
-            self.label(&text, Rect { x: rect.x + 3.0, y: rect.y + 2.0, width: rect.width - 6.0, height: rect.height - 4.0 }, false);
+            let size = format::size(node.size);
+            self.label(&name, Some(&size), Rect { x: rect.x + 2.0, y: rect.y + 1.0, width: rect.width - 4.0, height: rect.height - 2.0 }, false);
         }
     }
 
     /// `text` in `rect`, shortened to fit; a header at the top left, a
     /// block's name in its middle.
-    fn label(&self, text: &str, rect: Rect, header: bool) {
+    /// `name` (and below it `size`, when given and it fits whole) in
+    /// `rect`: a header at the top left, a block's name in its middle. A
+    /// name is shown whole, or shortened at its end when enough of it is
+    /// left to tell what it is; else not at all (the tooltip has it).
+    fn label(&self, name: &str, size: Option<&str>, rect: Rect, header: bool) {
         if rect.width <= 4.0 || rect.height <= 4.0 {
             return;
         }
-        let layout = self.area.create_pango_layout(Some(text));
-        #[expect(clippy::cast_possible_truncation, reason = "pixels")]
-        layout.set_width((rect.width * f64::from(gtk::pango::SCALE)) as i32);
-        layout.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        if !header {
-            layout.set_alignment(gtk::pango::Alignment::Center);
-        }
-        let (_, text_height) = layout.pixel_size();
-        let y = if header { rect.y } else { rect.y + ((rect.height - f64::from(text_height)) / 2.0).max(0.0) };
+        let Some(name_layout) = self.fitted(name, rect.width) else { return };
+        let (_, line) = name_layout.pixel_size();
+        let size_layout = size
+            .filter(|_| !header && rect.height >= f64::from(line) * 2.0 + 2.0)
+            .map(|size| self.layout(size))
+            .filter(|layout| f64::from(layout.pixel_size().0) <= rect.width);
+        let height = f64::from(line) * if size_layout.is_some() { 2.0 } else { 1.0 };
+        let top = if header { rect.y } else { rect.y + ((rect.height - height) / 2.0).max(0.0) };
         self.cairo.save().ok();
         self.cairo.rectangle(rect.x, rect.y, rect.width, rect.height);
         self.cairo.clip();
         self.set(self.colors.text, if header { 1.0 } else { 0.9 });
-        self.cairo.move_to(rect.x, y);
-        pangocairo::functions::show_layout(self.cairo, &layout);
+        let lines = std::iter::once(name_layout).chain(size_layout);
+        for (index, layout) in (0_u32..).zip(lines) {
+            let width = f64::from(layout.pixel_size().0);
+            let x = if header { rect.x } else { rect.x + ((rect.width - width) / 2.0).max(0.0) };
+            self.cairo.move_to(x, top + f64::from(line) * f64::from(index));
+            pangocairo::functions::show_layout(self.cairo, &layout);
+        }
         self.cairo.restore().ok();
+    }
+
+    /// A line of the map's small text.
+    fn layout(&self, text: &str) -> gtk::pango::Layout {
+        let layout = self.area.create_pango_layout(Some(text));
+        layout.set_font_description(Some(&self.font));
+        layout
+    }
+
+    /// `text` as it fits in `width`: whole, or shortened at the end with at
+    /// least [`LABEL_MIN_CHARS`] of it left; `None` when not even that.
+    fn fitted(&self, text: &str, width: f64) -> Option<gtk::pango::Layout> {
+        let layout = self.layout(text);
+        if f64::from(layout.pixel_size().0) <= width {
+            return Some(layout);
+        }
+        let start: String = text.chars().take(LABEL_MIN_CHARS).collect();
+        if f64::from(self.layout(&format!("{start}…")).pixel_size().0) > width {
+            return None;
+        }
+        #[expect(clippy::cast_possible_truncation, reason = "pixels")]
+        layout.set_width((width * f64::from(gtk::pango::SCALE)) as i32);
+        layout.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        Some(layout)
     }
 
     /// The item under the mouse.
