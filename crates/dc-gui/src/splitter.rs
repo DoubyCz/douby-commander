@@ -377,7 +377,12 @@ impl Splitter {
         let weak = Rc::downgrade(self);
         drag.connect_drag_end(move |_, _, _| {
             if let Some(splitter) = weak.upgrade() {
-                splitter.grab.set(None);
+                // The divider let go of: the mouse, however deep in a
+                // panel by now, shows none until it leaves one and comes
+                // back (while dragging, `peek` shows none either).
+                if splitter.grab.take().is_some() {
+                    splitter.peek_spent.set([true, true]);
+                }
                 splitter.hint.popdown();
             }
         });
