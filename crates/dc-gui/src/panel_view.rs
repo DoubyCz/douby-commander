@@ -19,7 +19,7 @@ use dc_core::quick_search::{Pattern, TYPING_TIMEOUT, TypeAhead};
 use dc_core::path_input::{self, Destination};
 use dc_core::source_bookmarks::SourceBookmarks;
 use dc_core::{EntryUpdate, Panel, SortColumn, SortDirection, Sorting, TargetScope, format};
-use dc_i18n::{N_, fill, gettext, ngettext, plural_count};
+use dc_i18n::{N_, fill, gettext, ngettext, npgettext, plural_count};
 use dc_vfs::watch::WatchEvent;
 use dc_vfs::{EntryKind, Vfs};
 use gtk::prelude::*;
@@ -2089,6 +2089,19 @@ impl PanelView {
         }
     }
 
+    /// What a drag from the item at `index` carries, when it is more than
+    /// that item (it is marked, with others): the counts to show under the
+    /// pointer, the name alone would say one.
+    fn drag_text(&self, index: usize) -> Option<String> {
+        let panel = self.panel.borrow();
+        if !panel.items().get(index).is_some_and(dc_core::FileItem::is_selected) {
+            return None;
+        }
+        let (dirs, files): (Vec<_>, Vec<_>) =
+            panel.items().iter().filter(|item| item.is_selected()).partition(|item| item.is_directory_like());
+        (dirs.len() + files.len() > 1).then(|| count_text(files.len(), dirs.len()))
+    }
+
     /// Where a drop on the item at `index` goes: into a directory (or a
     /// link to one), `..` into the parent. `None` for anything else, which
     /// the panel's directory takes (see `panel_column`).
@@ -2584,6 +2597,20 @@ fn setup_cell_with(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gt
     list_item.set_child(Some(child));
 }
 
+/// "5 files", "2 folders", both together as one sum ("7 files/folders"):
+/// what a drag of several items carries.
+fn count_text(files: usize, dirs: usize) -> String {
+    let (text, count) = match (files, dirs) {
+        (_, 0) => (ngettext("{count} file", "{count} files", plural_count(files)), files),
+        (0, _) => (ngettext("{count} folder", "{count} folders", plural_count(dirs)), dirs),
+        _ => {
+            let count = files + dirs;
+            (npgettext("dragged items", "{count} file/folder", "{count} files/folders", plural_count(count)), count)
+        }
+    };
+    fill(&text, &[("count", &count)])
+}
+
 /// A cell's part of drag and drop: dragging its item (all marked ones
 /// when it is marked) and taking drops when its item is a directory.
 fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &gtk::Widget) {
@@ -2600,12 +2627,18 @@ fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &
         let files: Vec<gio::File> = paths.iter().map(gio::File::for_path).collect();
         Some(gdk::ContentProvider::for_value(&gdk::FileList::from_array(&files).to_value()))
     });
-    let (begin_view, cell) = (view.clone(), child.downgrade());
-    drag.connect_drag_begin(move |source, _| {
-        if let Some(view) = begin_view.upgrade() {
+    let (begin_view, cell, item) = (view.clone(), child.downgrade(), list_item.downgrade());
+    drag.connect_drag_begin(move |source, drag| {
+        let view = begin_view.upgrade();
+        if let Some(view) = &view {
             view.dragging.set(true);
         }
-        if let Some(cell) = cell.upgrade() {
+        // Several items: their counts under the pointer, one: its cell.
+        if let Some(text) = view.zip(index_of(&item)).and_then(|(view, index)| view.drag_text(index)) {
+            let label = gtk::Label::new(Some(&text));
+            label.add_css_class("dc-drag-count");
+            gtk::DragIcon::for_drag(drag).set_child(Some(&label));
+        } else if let Some(cell) = cell.upgrade() {
             source.set_icon(Some(&gtk::WidgetPaintable::new(Some(&cell))), 0, 0);
         }
     });
@@ -2773,4 +2806,17 @@ fn sorting_from_header(sorter: &gtk::ColumnViewSorter) -> Option<Sorting> {
         _ => SortDirection::Ascending,
     };
     Some(Sorting { column: *column, direction })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::count_text;
+
+    #[test]
+    fn a_drag_tells_files_and_folders() {
+        assert_eq!(count_text(5, 0), "5 files");
+        assert_eq!(count_text(0, 2), "2 folders");
+        assert_eq!(count_text(5, 2), "7 files/folders");
+        assert_eq!(count_text(1, 1), "2 files/folders");
+    }
 }

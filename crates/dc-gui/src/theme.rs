@@ -212,6 +212,11 @@ menubar > item:focus-visible {
 /* Drag and drop: the directory row or the panel a drop goes into. */
 .dc-drop-target { background: var(--dc-current-drive-color); border-radius: 4px; }
 .dc-drop-panel { box-shadow: inset 0 0 0 2px var(--accent-bg-color); }
+/* Under the pointer in a drag of several items: how many. */
+.dc-drag-count {
+  padding: 4px 10px; border-radius: 6px;
+  background: var(--accent-bg-color); color: var(--accent-fg-color);
+}
 /* The speed graph of the progress window draws in its color (`speed_graph.rs`). */
 .dc-speed-graph { color: var(--accent-bg-color); }
 .dc-speed-graph-text { font-size: smaller; }

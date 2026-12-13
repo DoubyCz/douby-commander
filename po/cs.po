@@ -1093,6 +1093,21 @@ msgctxt "drop menu"
 msgid "Cancel"
 msgstr "Zrušit"
 
+#: crates/dc-gui/src/panel_view.rs
+msgctxt "dragged items"
+msgid "{count} file/folder"
+msgid_plural "{count} files/folders"
+msgstr[0] "{count} soubor/složka"
+msgstr[1] "{count} soubory/složky"
+msgstr[2] "{count} souborů/složek"
+
+#: crates/dc-gui/src/panel_view.rs
+msgid "{count} folder"
+msgid_plural "{count} folders"
+msgstr[0] "{count} složka"
+msgstr[1] "{count} složky"
+msgstr[2] "{count} složek"
+
 #: crates/dc-gui/src/context_menu.rs:284
 msgctxt "context menu"
 msgid "Pack Here..."
