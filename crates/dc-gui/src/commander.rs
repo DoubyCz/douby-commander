@@ -170,6 +170,10 @@ impl Commander {
         for (i, panel) in self.panels.iter().enumerate() {
             panel.set_active(i == index);
         }
+        // A narrow window: the panels slide to the active one.
+        if let Some(splitter) = self.splitter.get() {
+            splitter.reveal(index);
+        }
     }
 
     /// Runs `command` on the panel of `side` (0 left, 1 right), which becomes

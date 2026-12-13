@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use dc_core::command::{Command, TrashChoice};
 use dc_core::keymap::{Key, Shortcut};
+use adw::prelude::*;
 use dc_i18n::{NC_, pgettext};
-use gtk::prelude::*;
 use gtk::{gdk, glib};
 
 use crate::commander::Commander;
@@ -35,13 +35,15 @@ const WAVE_STEP: Duration = Duration::from_millis(70);
 const WAVE_HOLD: Duration = Duration::from_millis(280);
 
 pub struct FunctionBar {
-    bar: gtk::Box,
+    /// Lets the row be narrower than its buttons with captions: then only
+    /// the keys show ("F3", "F4"), all of them.
+    bin: adw::BreakpointBin,
     buttons: Vec<gtk::Button>,
 }
 
 impl FunctionBar {
-    pub fn widget(&self) -> &gtk::Box {
-        &self.bar
+    pub fn widget(&self) -> &adw::BreakpointBin {
+        &self.bin
     }
 
     /// Runs the wave over the buttons once, unless the system turned
@@ -64,6 +66,7 @@ pub fn build(commander: &Rc<Commander>) -> FunctionBar {
     let bar = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).homogeneous(true).build();
     bar.add_css_class("dc-function-bar");
     let mut buttons = Vec::with_capacity(BUTTONS.len());
+    let mut captions = Vec::with_capacity(BUTTONS.len());
 
     for ((context, caption), command) in BUTTONS {
         let caption = pgettext(context, caption);
@@ -75,7 +78,16 @@ pub fn build(commander: &Rc<Commander>) -> FunctionBar {
         button.add_css_class("flat");
 
         let key = shortcut_caption(&commander.keymap().shortcuts(command));
-        button.set_label(&texts::with_shortcut(&caption, &key));
+        // The caption and the key apart, so that the caption can go.
+        let caption_label = gtk::Label::new(Some(&caption));
+        let labels = gtk::Box::builder().spacing(6).halign(gtk::Align::Center).build();
+        labels.append(&caption_label);
+        if !key.is_empty() {
+            labels.append(&gtk::Label::new(Some(&key)));
+        }
+        button.set_child(Some(&labels));
+        button.set_tooltip_text(Some(&texts::with_shortcut(&caption, &key)));
+        captions.push(caption_label);
         let commander = Rc::downgrade(commander);
         button.connect_clicked(move |_| {
             if let Some(commander) = commander.upgrade() {
@@ -85,7 +97,30 @@ pub fn build(commander: &Rc<Commander>) -> FunctionBar {
         bar.append(&button);
         buttons.push(button);
     }
-    FunctionBar { bar, buttons }
+    // Its own size only as small as a breakpoint bin must have one; the
+    // height is the row's.
+    let bin = adw::BreakpointBin::builder().child(&bar).width_request(1).height_request(1).build();
+    compact_when_narrow(&bin, &bar, captions);
+    FunctionBar { bin, buttons }
+}
+
+/// Below the width the buttons with captions need, the captions go. That
+/// width is known once the row is styled, when it shows.
+fn compact_when_narrow(bin: &adw::BreakpointBin, bar: &gtk::Box, captions: Vec<gtk::Label>) {
+    let bar = bar.clone();
+    bin.connect_map(move |bin| {
+        if bin.current_breakpoint().is_some() || !captions.iter().all(gtk::Label::is_visible) {
+            return;
+        }
+        let (_, natural, _, _) = bar.measure(gtk::Orientation::Horizontal, -1);
+        let condition =
+            adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, f64::from(natural - 1), adw::LengthUnit::Px);
+        let breakpoint = adw::Breakpoint::new(condition);
+        for caption in &captions {
+            breakpoint.add_setter(caption, "visible", Some(&false.to_value()));
+        }
+        bin.add_breakpoint(breakpoint);
+    });
 }
 
 /// The shortcut shown on a button: a plain function key if there is one

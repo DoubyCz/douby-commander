@@ -2,16 +2,24 @@
 //! to change the ratio, which is shown in percent while dragging; a double
 //! click sets 50:50. The ratio, not the pixel position, stays when the
 //! window is resized.
+//!
+//! In a window narrower than both panels need (half the screen), the
+//! panels slide sideways: the active one is shown whole, of the other one
+//! the part that fits, still to look into and drop onto.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
+use adw::prelude::*;
 use dc_i18n::{fill, gettext};
 use gtk::glib;
-use gtk::prelude::*;
 
 /// How far from the handle a press still counts as on the handle (pixels).
 const HANDLE_TOLERANCE: f64 = 3.0;
+
+/// How long the panels take to slide to the active one.
+const SLIDE: Duration = Duration::from_millis(250);
 
 /// Share of the left panel in hundredths of a percent, `0..=10_000`
 /// (5000 = 50.00 %). An integer rather than a float: it is stored and
@@ -63,6 +71,12 @@ impl Ratio {
 
 pub struct Splitter {
     paned: gtk::Paned,
+    /// Around the paned: slides the panels when the window is too narrow
+    /// for both, no scrollbar of its own.
+    scroller: gtk::ScrolledWindow,
+    /// The panel kept in view (0 left, 1 right): the active one.
+    shown: Cell<usize>,
+    slide: RefCell<Option<adw::TimedAnimation>>,
     /// Share of the left panel of the width both panels share
     /// (`FMainSplitterPos` of the original).
     ratio: Cell<Ratio>,
@@ -89,9 +103,24 @@ impl Splitter {
         let hint_label = gtk::Label::new(None);
         let hint = gtk::Popover::builder().child(&hint_label).autohide(false).has_arrow(false).build();
         hint.set_parent(&paned);
+        // External: scrollable, but the panels need not fit and there is no
+        // scrollbar; the window may be narrower than both panels.
+        let scroller = gtk::ScrolledWindow::builder()
+            .child(&paned)
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .build();
+        // The slide is ours: the viewport would jump to every focused row.
+        if let Some(viewport) = scroller.child().and_downcast::<gtk::Viewport>() {
+            viewport.set_scroll_to_focus(false);
+        }
 
         let splitter = Rc::new(Self {
             paned,
+            scroller,
+            shown: Cell::new(0),
+            slide: RefCell::default(),
             ratio: Cell::new(Ratio::HALF),
             adjusting: Cell::new(false),
             hint,
@@ -102,8 +131,35 @@ impl Splitter {
         splitter
     }
 
-    pub fn widget(&self) -> &gtk::Paned {
-        &self.paned
+    pub fn widget(&self) -> &gtk::ScrolledWindow {
+        &self.scroller
+    }
+
+    /// Slides the panels so that `side` (0 left, 1 right) is shown whole,
+    /// when the window is too narrow for both; nothing moves otherwise.
+    pub fn reveal(&self, side: usize) {
+        self.shown.set(side);
+        // A slide on the way stops where it is, the new one goes on from there.
+        if let Some(running) = self.slide.take() {
+            running.pause();
+        }
+        let adjustment = self.scroller.hadjustment();
+        let (from, to) = (adjustment.value(), Self::target(&adjustment, side));
+        if (from - to).abs() < 1.0 {
+            return;
+        }
+        let target = adw::CallbackAnimationTarget::new(move |value| adjustment.set_value(value));
+        #[expect(clippy::cast_possible_truncation, reason = "a quarter of a second")]
+        let animation = adw::TimedAnimation::new(&self.scroller, from, to, SLIDE.as_millis() as u32, target);
+        animation.set_easing(adw::Easing::EaseOutCubic);
+        animation.play();
+        *self.slide.borrow_mut() = Some(animation);
+    }
+
+    /// Where `adjustment` shows `side` whole: the start for the left
+    /// panel, the end for the right one.
+    fn target(adjustment: &gtk::Adjustment, side: usize) -> f64 {
+        if side == 0 { adjustment.lower() } else { (adjustment.upper() - adjustment.page_size()).max(adjustment.lower()) }
     }
 
     /// `cm_PanelsSplitterPerPos`: the left panel gets `percent` of the width.
@@ -125,6 +181,17 @@ impl Splitter {
     }
 
     fn connect_signals(self: &Rc<Self>) {
+        // A new width of the window: the active panel stays shown whole,
+        // at once (a slide on the way is left to finish).
+        let weak = Rc::downgrade(self);
+        self.scroller.hadjustment().connect_changed(move |adjustment| {
+            let Some(splitter) = weak.upgrade() else { return };
+            let sliding = splitter.slide.borrow().as_ref().is_some_and(|slide| slide.state() == adw::AnimationState::Playing);
+            if !sliding {
+                adjustment.set_value(Self::target(adjustment, splitter.shown.get()));
+            }
+        });
+
         // A new size (first layout, window resized): keep the ratio. The
         // notification comes during layout, where a new position does not
         // take effect, hence right after it.
