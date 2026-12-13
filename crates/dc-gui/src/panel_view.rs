@@ -104,6 +104,9 @@ pub struct PanelView {
     focus_enter: RefCell<Option<Rc<dyn Fn()>>>,
     /// Told the files dropped on a directory of the panel (see [`Dropped`]).
     dropped: RefCell<Option<Rc<Dropped>>>,
+    /// Whether a drag of rows may start now: not while the panels slide
+    /// (the click bringing this panel into view moves the mouse too).
+    drag_allowed: RefCell<Option<Rc<dyn Fn() -> bool>>>,
     /// Told a right click (see [`ContextMenuWanted`]).
     context_menu: RefCell<Option<Rc<ContextMenuWanted>>>,
     /// The item a right click went to, set by its cell before the views
@@ -379,6 +382,7 @@ impl PanelView {
             terminal_shown: Cell::new(false),
             focus_enter: RefCell::default(),
             dropped: RefCell::default(),
+            drag_allowed: RefCell::default(),
             context_menu: RefCell::default(),
             right_clicked: Cell::new(None),
             dragging: Cell::new(false),
@@ -2118,6 +2122,15 @@ impl PanelView {
         }
     }
 
+    /// `allowed` says whether a drag of rows may start now.
+    pub fn set_drag_allowed(&self, allowed: impl Fn() -> bool + 'static) {
+        *self.drag_allowed.borrow_mut() = Some(Rc::new(allowed));
+    }
+
+    fn may_drag(&self) -> bool {
+        self.drag_allowed.borrow().as_ref().is_none_or(|allowed| allowed())
+    }
+
     /// `callback` takes the files dropped on a directory of the panel.
     pub fn connect_dropped(&self, callback: impl Fn(Vec<PathBuf>, PathBuf, DropMode, gdk::Rectangle) + 'static) {
         *self.dropped.borrow_mut() = Some(Rc::new(callback));
@@ -2620,6 +2633,9 @@ fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &
     let (source_view, item) = (view.clone(), list_item.downgrade());
     drag.connect_prepare(move |_, _, _| {
         let view = source_view.upgrade()?;
+        if !view.may_drag() {
+            return None;
+        }
         let paths = view.drag_paths(index_of(&item)?);
         if paths.is_empty() {
             return None;

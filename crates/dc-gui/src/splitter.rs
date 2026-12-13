@@ -11,7 +11,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use dc_i18n::{fill, gettext};
@@ -22,6 +22,10 @@ const HANDLE_TOLERANCE: f64 = 3.0;
 
 /// How long the panels take to slide to the active one.
 const SLIDE: Duration = Duration::from_millis(250);
+
+/// After a slide, how long a press moving the mouse is still no drag of a
+/// row: the click that brought the panel into view.
+const DRAG_PAUSE: Duration = Duration::from_millis(150);
 
 /// Share of the left panel in hundredths of a percent, `0..=10_000`
 /// (5000 = 50.00 %). An integer rather than a float: it is stored and
@@ -105,7 +109,15 @@ pub struct Splitter {
     scroller: gtk::ScrolledWindow,
     /// The panel kept in view (0 left, 1 right): the active one.
     shown: Cell<usize>,
+    /// The other panel shown for a while, the mouse over it; the active
+    /// one stays active (see `Splitter::peek`).
+    peeked: Cell<Option<usize>>,
+    /// A panel shown by the mouse that a key sent back: not again until
+    /// the mouse leaves it and comes back.
+    peek_spent: Cell<[bool; 2]>,
     slide: RefCell<Option<adw::TimedAnimation>>,
+    /// When the last slide started: a press then is not a drag of a row.
+    slid_at: Cell<Option<Instant>>,
     /// Where the divider is in the width both panels share in the window
     /// (`FMainSplitterPos` of the original); see [`Widths`].
     ratio: Cell<Ratio>,
@@ -148,14 +160,95 @@ impl Splitter {
             paned,
             scroller,
             shown: Cell::new(0),
+            peeked: Cell::new(None),
+            peek_spent: Cell::new([false; 2]),
             slide: RefCell::default(),
+            slid_at: Cell::new(None),
             ratio: Cell::new(Ratio::HALF),
             hint,
             hint_label,
             grab: Cell::new(None),
         });
         splitter.connect_signals();
+        splitter.peek_on_hover(left.upcast_ref(), 0);
+        splitter.peek_on_hover(right.upcast_ref(), 1);
         splitter
+    }
+
+    /// The mouse over the panel `side`, partly out of the window, shows it
+    /// for as long as it stays there, without making it active; a drag of
+    /// files coming over it too, to drop there.
+    fn peek_on_hover(self: &Rc<Self>, panel: &gtk::Widget, side: usize) {
+        let motion = gtk::EventControllerMotion::new();
+        let weak = Rc::downgrade(self);
+        motion.connect_enter(move |_, _, _| {
+            if let Some(splitter) = weak.upgrade() {
+                splitter.peek(side);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        motion.connect_leave(move |_| {
+            if let Some(splitter) = weak.upgrade() {
+                splitter.unpeek(side);
+            }
+        });
+        panel.add_controller(motion);
+        let dragging = gtk::DropControllerMotion::new();
+        let weak = Rc::downgrade(self);
+        dragging.connect_enter(move |_, _, _| {
+            if let Some(splitter) = weak.upgrade() {
+                splitter.peek(side);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        dragging.connect_leave(move |_| {
+            if let Some(splitter) = weak.upgrade() {
+                splitter.unpeek(side);
+            }
+        });
+        panel.add_controller(dragging);
+    }
+
+    fn peek(&self, side: usize) {
+        if side == self.shown.get() || self.peek_spent.get()[side] || self.grab.get().is_some() {
+            return;
+        }
+        self.peeked.set(Some(side));
+        self.slide_to(side);
+    }
+
+    /// The mouse left the panel `side`: back to the active one, and the
+    /// panel may be shown by the mouse again.
+    fn unpeek(&self, side: usize) {
+        let mut spent = self.peek_spent.get();
+        spent[side] = false;
+        self.peek_spent.set(spent);
+        if self.peeked.get() == Some(side) {
+            self.peeked.set(None);
+            self.slide_to(self.shown.get());
+        }
+    }
+
+    /// A key pressed: it is for the active panel, which comes back into
+    /// view. The panel the mouse showed is not shown again while the mouse
+    /// stays over it.
+    pub fn end_peek(&self) {
+        let Some(side) = self.peeked.take() else { return };
+        let mut spent = self.peek_spent.get();
+        spent[side] = true;
+        self.peek_spent.set(spent);
+        self.slide_to(self.shown.get());
+    }
+
+    /// Whether the panels slide, or did a moment ago: a press then was to
+    /// bring a panel into view, its movement is no drag of a row.
+    pub fn slid_lately(&self) -> bool {
+        self.slid_at.get().is_some_and(|at| at.elapsed() < SLIDE + DRAG_PAUSE)
+    }
+
+    /// The panel shown whole now: the one the mouse shows, else the active one.
+    fn in_view(&self) -> usize {
+        self.peeked.get().unwrap_or(self.shown.get())
     }
 
     pub fn widget(&self) -> &gtk::ScrolledWindow {
@@ -166,6 +259,11 @@ impl Splitter {
     /// when the window is too narrow for both; nothing moves otherwise.
     pub fn reveal(&self, side: usize) {
         self.shown.set(side);
+        self.peeked.set(None);
+        self.slide_to(side);
+    }
+
+    fn slide_to(&self, side: usize) {
         // A slide on the way stops where it is, the new one goes on from there.
         if let Some(running) = self.slide.take() {
             running.pause();
@@ -180,6 +278,7 @@ impl Splitter {
         let animation = adw::TimedAnimation::new(&self.scroller, from, to, SLIDE.as_millis() as u32, target);
         animation.set_easing(adw::Easing::EaseOutCubic);
         animation.play();
+        self.slid_at.set(Some(Instant::now()));
         *self.slide.borrow_mut() = Some(animation);
     }
 
@@ -217,7 +316,7 @@ impl Splitter {
             let Some(splitter) = weak.upgrade() else { return };
             let sliding = splitter.slide.borrow().as_ref().is_some_and(|slide| slide.state() == adw::AnimationState::Playing);
             if !sliding {
-                adjustment.set_value(Self::target(adjustment, splitter.shown.get()));
+                adjustment.set_value(Self::target(adjustment, splitter.in_view()));
             }
             let weak = Rc::downgrade(&splitter);
             glib::idle_add_local_once(move || {
@@ -287,6 +386,7 @@ impl Splitter {
         // left one is pushed out to the left.
         let widths = Widths::of(view, self.handle_width(), ratio, self.min_widths());
         self.shown.set(usize::from(widths.divider_in_view(view, self.handle_width(), ratio) < widths.left));
+        self.peeked.set(None);
         self.apply();
         self.show_hint();
     }
@@ -310,7 +410,7 @@ impl Splitter {
             self.paned.set_position(widths.left);
         }
         let adjustment = self.scroller.hadjustment();
-        adjustment.set_value(Self::target(&adjustment, self.shown.get()));
+        adjustment.set_value(Self::target(&adjustment, self.in_view()));
     }
 
     fn min_widths(&self) -> (i32, i32) {

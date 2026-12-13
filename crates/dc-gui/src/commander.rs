@@ -326,6 +326,11 @@ impl Commander {
     pub fn handle_key(self: &Rc<Self>, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
         // A new press of Shift too, in case its release went to another window.
         self.handle_key_released(key);
+        // Keys are for the active panel: back into view, if the mouse
+        // showed the other one.
+        if let Some(splitter) = self.splitter.get() {
+            splitter.end_peek();
+        }
         let panel = self.active();
         // Renaming in place or editing the path: the keys belong to the entry.
         if panel.is_renaming() || panel.is_editing_path() {

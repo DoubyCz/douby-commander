@@ -73,6 +73,11 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
         splitter.set_hundredths(saved);
     }
     commander.set_splitter(Rc::clone(&splitter));
+    // The click bringing a panel into view is no drag of its rows.
+    for panel in commander.panels() {
+        let sliding = Rc::downgrade(&splitter);
+        panel.set_drag_allowed(move || sliding.upgrade().is_none_or(|splitter| !splitter.slid_lately()));
+    }
     commander.set_covers(covers);
     connect_panels(&commander);
 
