@@ -13,7 +13,7 @@ the name and the abbreviation DC.
 It follows the theme of [Omarchy](https://omarchy.org/) live: switch the theme and the
 colors change at once, with no setup.
 
-> **Alpha (0.0.40).** Many features are not done yet. Most menu items and toolbar buttons
+> **Alpha (0.0.41).** Many features are not done yet. Most menu items and toolbar buttons
 > are not connected, and there is no settings dialog. Expect rough edges.
 
 ## What works
@@ -44,6 +44,11 @@ the icons view.*
   programs installed on the system tell (exiftool, pandoc, fluidsynth, thumbnailers of the
   desktop); missing ones are offered on the strip at the bottom
   Esc closes it, Tab closes it and goes to the other panel
+- Checksum files (`image.iso.sha256`, `SHA256SUMS`, `*.md5`, ...) in the quick view check the
+  files they name at once: a badge when they match, a big warning with both hashes when not
+  (MD5, SHA-1, SHA-256, SHA-512, BLAKE3). Enter on such a file shows it so too
+- The function key button stays lit while what it started goes on: the quick view, a dialog,
+  a progress window of copying, moving or deleting
 - Enter and F4 open a file in its default application, Shift+F4 offers the applications
   that can open it
 - A right click (or Shift+F10, the Menu key) opens a context menu: for the item clicked,
