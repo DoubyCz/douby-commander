@@ -190,6 +190,13 @@ impl Commander {
             return;
         }
         match command {
+            // A checksum file is for checking, not editing: the quick view
+            // shows the check (F4 still opens it in the editor).
+            Command::Open if panel.current_is_checksum_file() => {
+                if self.quick_view_side.get().is_none() {
+                    self.open_quick_view();
+                }
+            }
             Command::Open => panel.open_current(),
             Command::ChangeDirToParent => panel.go_up(),
             Command::FocusSwap => {

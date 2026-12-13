@@ -7,8 +7,9 @@
 //! only. One editor serves the whole quick view; each next file is opened
 //! in it by a typed `:view`. Images, video and music in GTK, documents as
 //! pages drawn by the programs of the system (`document_view`), folders as
-//! what they are, other files as much as the programs of the system tell
-//! (`quick_details`). Nothing can be changed here; the button in
+//! what they are, checksum files as the check of the files they name
+//! (`checksum_view`), other files as much as the programs of the system
+//! tell (`quick_details`). Nothing can be changed here; the button in
 //! the header opens the file in its application.
 //!
 //! The view never takes the keyboard: keys stay with the active panel,
@@ -31,6 +32,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use vte4::prelude::*;
 
+use crate::checksum_view::ChecksumView;
 use crate::document_view::{self, DocumentView};
 use crate::launch;
 use crate::music_view::MusicView;
@@ -85,6 +87,8 @@ pub struct QuickView {
     music: MusicView,
     document: Rc<DocumentView>,
     info: InfoPage,
+    /// A checksum file: the check of its files, in place of its text.
+    checksum: Rc<ChecksumView>,
     /// Stops the programs asked about the file shown.
     details_cancel: RefCell<Arc<AtomicBool>>,
     status: gtk::Label,
@@ -134,6 +138,9 @@ impl QuickView {
         let status = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build();
         status.add_css_class("dc-status");
 
+        let checksum = ChecksumView::new();
+        pages.add_named(checksum.widget(), Some("checksum"));
+
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.add_css_class("dc-panel");
         root.add_css_class("dc-quick-view");
@@ -154,6 +161,7 @@ impl QuickView {
             music,
             document,
             info,
+            checksum,
             details_cancel: RefCell::default(),
             status,
             shown: RefCell::default(),
@@ -207,8 +215,30 @@ impl QuickView {
                     None,
                 );
             }
-            Some(Subject::File(path)) => self.probe(path),
+            Some(Subject::File(path)) => self.check_or_probe(path),
         }
+    }
+
+    /// A checksum file shows the check of its files instead of its text
+    /// (lines of hexadecimal digits); any other file as what it is. Which
+    /// one, a quick read in a worker thread tells first.
+    fn check_or_probe(&self, path: PathBuf) {
+        let generation = self.generation.get();
+        let weak = self.this.clone();
+        let checked = path.clone();
+        self.checksum.show(&checked, move |checksum_file| {
+            let Some(view) = weak.upgrade() else { return };
+            if view.generation.get() != generation {
+                return;
+            }
+            match checksum_file {
+                Some(size) => {
+                    view.pages.set_visible_child_name("checksum");
+                    view.status.set_text(&fill(&gettext("Checksum file, {size}"), &[("size", &format::size(size))]));
+                }
+                None => view.probe(path),
+            }
+        });
     }
 
     /// The quick view is closed: the player stops, the editor lets go of
@@ -228,6 +258,7 @@ impl QuickView {
         self.generation.set(self.generation.get() + 1);
         self.details_cancel.borrow().store(true, Ordering::Relaxed);
         self.document.clear();
+        self.checksum.clear();
     }
 
     /// Finds out in a worker thread what the file is, then shows it.

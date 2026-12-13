@@ -181,6 +181,13 @@ fn connect_panels(commander: &Rc<Commander>) {
                 commander.enter_path(index, &text, by_button);
             }
         });
+        // A double click does what Enter does.
+        let weak = Rc::downgrade(commander);
+        panel.connect_activated(move || {
+            if let Some(commander) = weak.upgrade() {
+                commander.execute_on(index, dc_core::command::Command::Open);
+            }
+        });
     }
 }
 

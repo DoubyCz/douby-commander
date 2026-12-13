@@ -229,6 +229,23 @@ menubar > item:focus-visible {
 .dc-source-bookmark.dc-current-drive { color: var(--window-fg-color); }
 .dc-tab { padding: 2px 10px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, currentColor 8%, transparent); }
 .dc-active .dc-tab { background: var(--dc-current-drive-color); }
+/* A checksum file in the quick view (`checksum_view.rs`): checked, a quiet
+   badge in the theme's green; not matching, a loud warning, the verdict on
+   a grey card with a big mark in its red (Jirka: not the accent under it).
+   Loud and quiet differ in shape too: a theme of one color (Hackerman) has
+   a green red. */
+.dc-checksum { padding: 12px; }
+.dc-checksum-banner { padding: 12px; border-radius: 12px; }
+.dc-checksum-icon { -gtk-icon-size: 48px; }
+.dc-checksum-title { font-weight: bold; font-size: larger; }
+.dc-checksum-banner.dc-checksum-checked .dc-checksum-icon,
+.dc-checksum-banner.dc-checksum-checked .dc-checksum-title { color: var(--success-bg-color); }
+.dc-checksum-banner.dc-checksum-failed { background: color-mix(in srgb, var(--view-fg-color) 14%, var(--view-bg-color)); }
+.dc-checksum-banner.dc-checksum-failed .dc-checksum-icon { -gtk-icon-size: 64px; color: var(--error-bg-color); }
+.dc-checksum-banner.dc-checksum-failed .dc-checksum-title { font-size: x-large; }
+.dc-checksum-row { padding: 2px 4px; }
+.dc-checksum-bad { color: var(--error-bg-color); font-weight: bold; }
+.dc-checksum-summary { font-weight: bold; }
 /* A page of a document in the quick view, on its own sheet. */
 .dc-page { background: white; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
 /* The queue of add-ons above the function keys: a strip in the accent. */

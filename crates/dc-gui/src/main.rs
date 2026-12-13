@@ -1,6 +1,7 @@
 mod about;
 mod addons;
 mod audio_stream;
+mod checksum_view;
 mod commander;
 mod context_menu;
 mod copy_dialog;
@@ -73,10 +74,12 @@ fn main() -> glib::ExitCode {
     // libadwaita: its stylesheet colors every widget through CSS variables,
     // which the palette of the theme sets (theme.rs).
     // One instance: a second `doubycmd PATH` hands its command line to the
-    // running one, whose panels go there.
+    // running one, whose panels go there. `--gapplication-app-id=OTHER`
+    // starts one of its own beside it (a build being tried, with its own
+    // `XDG_CONFIG_HOME`).
     let app = adw::Application::builder()
         .application_id(APP_ID)
-        .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
+        .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::CAN_OVERRIDE_APP_ID)
         .build();
     add_options(&app);
     app.connect_startup(|_| load_style());

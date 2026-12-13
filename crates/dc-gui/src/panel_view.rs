@@ -107,6 +107,9 @@ pub struct PanelView {
     /// Whether a drag of rows may start now: not while the panels slide
     /// (the click bringing this panel into view moves the mouse too).
     drag_allowed: RefCell<Option<Rc<dyn Fn() -> bool>>>,
+    /// A double click on an item: Enter, through the commander (a checksum
+    /// file goes to the quick view). Without it the item just opens.
+    activated: RefCell<Option<Rc<dyn Fn()>>>,
     /// Told a right click (see [`ContextMenuWanted`]).
     context_menu: RefCell<Option<Rc<ContextMenuWanted>>>,
     /// The item a right click went to, set by its cell before the views
@@ -383,6 +386,7 @@ impl PanelView {
             focus_enter: RefCell::default(),
             dropped: RefCell::default(),
             drag_allowed: RefCell::default(),
+            activated: RefCell::default(),
             context_menu: RefCell::default(),
             right_clicked: Cell::new(None),
             dragging: Cell::new(false),
@@ -1530,7 +1534,7 @@ impl PanelView {
         let weak = self.this.clone();
         self.grid_view.connect_activate(move |_, _| {
             if let Some(view) = weak.upgrade() {
-                view.open_current();
+                view.activate();
             }
         });
 
@@ -1642,7 +1646,7 @@ impl PanelView {
         let weak = self.this.clone();
         self.icon_view.connect_activate(move |_, _| {
             if let Some(view) = weak.upgrade() {
-                view.open_current();
+                view.activate();
             }
         });
     }
@@ -1942,7 +1946,7 @@ impl PanelView {
         let weak = Rc::downgrade(self);
         self.column_view.connect_activate(move |_, _| {
             if let Some(view) = weak.upgrade() {
-                view.open_current();
+                view.activate();
             }
         });
 
@@ -2122,6 +2126,19 @@ impl PanelView {
         }
     }
 
+    /// `callback` takes a double click on an item, as Enter.
+    pub fn connect_activated(&self, callback: impl Fn() + 'static) {
+        *self.activated.borrow_mut() = Some(Rc::new(callback));
+    }
+
+    fn activate(&self) {
+        let activated = self.activated.borrow().clone();
+        match activated {
+            Some(activated) => activated(),
+            None => self.open_current(),
+        }
+    }
+
     /// `allowed` says whether a drag of rows may start now.
     pub fn set_drag_allowed(&self, allowed: impl Fn() -> bool + 'static) {
         *self.drag_allowed.borrow_mut() = Some(Rc::new(allowed));
@@ -2238,6 +2255,18 @@ impl PanelView {
 
         let flags = if self.has_focus() { gtk::ListScrollFlags::FOCUS } else { gtk::ListScrollFlags::NONE };
         self.scroll_to_row(cursor, flags);
+    }
+
+    /// Whether the item under the cursor is a checksum file by its name
+    /// (`dc_core::checksum`), on disk: Enter shows it checked.
+    pub fn current_is_checksum_file(&self) -> bool {
+        if self.in_archive() {
+            return false;
+        }
+        let panel = self.panel.borrow();
+        panel.current_item().is_some_and(|item| {
+            !item.is_parent() && !item.is_directory_like() && dc_core::checksum::is_checksum_file_name(&item.entry().name.to_string_lossy())
+        })
     }
 
     /// The item under the cursor, for F4 and Shift+F4; not `..`.

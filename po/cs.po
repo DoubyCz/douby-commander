@@ -3751,3 +3751,118 @@ msgstr "Nelze přečíst archiv {path}"
 #, rust-format
 msgid "Cannot change {path}, archives are read-only for now"
 msgstr "Nelze změnit {path}, archivy jsou zatím jen pro čtení"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "Checking the checksum..."
+msgstr "Ověřuji kontrolní součet..."
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid "{algorithm} checksum of {file}"
+msgstr "Kontrolní součet {algorithm} souboru {file}"
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid "{algorithm} checksums of {count} file"
+msgid_plural "{algorithm} checksums of {count} files"
+msgstr[0] "Kontrolní součty {algorithm} {count} souboru"
+msgstr[1] "Kontrolní součty {algorithm} {count} souborů"
+msgstr[2] "Kontrolní součty {algorithm} {count} souborů"
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid "{count} of them is not here"
+msgid_plural "{count} of them are not here"
+msgstr[0] "{count} z nich tu není"
+msgstr[1] "{count} z nich tu nejsou"
+msgstr[2] "{count} z nich tu není"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "The file cannot be read!"
+msgstr "Soubor nelze přečíst!"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "The file does NOT match its checksum!"
+msgstr "Soubor NEODPOVÍDÁ kontrolnímu součtu!"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "Reason"
+msgstr "Důvod"
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid "{count} file does NOT match its checksum!"
+msgid_plural "{count} files do NOT match their checksums!"
+msgstr[0] "{count} soubor NEODPOVÍDÁ kontrolnímu součtu!"
+msgstr[1] "{count} soubory NEODPOVÍDAJÍ kontrolním součtům!"
+msgstr[2] "{count} souborů NEODPOVÍDÁ kontrolním součtům!"
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid "{done} of {count}"
+msgstr "{done} z {count}"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "Checksum"
+msgstr "Součet"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "Expected"
+msgstr "Očekávaný"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "Found"
+msgstr "Spočtený"
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid ""
+"Expected: {expected}\n"
+"Found: {actual}"
+msgstr ""
+"Očekávaný: {expected}\n"
+"Spočtený: {actual}"
+
+#: crates/dc-gui/src/quick_view.rs
+#, rust-format
+msgid "Checksum file, {size}"
+msgstr "Soubor s kontrolním součtem, {size}"
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid "The other {count} file matches"
+msgid_plural "The other {count} files match"
+msgstr[0] "Zbylý {count} soubor odpovídá"
+msgstr[1] "Zbylé {count} soubory odpovídají"
+msgstr[2] "Zbylých {count} souborů odpovídá"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "Checked: the file matches its checksum"
+msgstr "Ověřeno: soubor odpovídá kontrolnímu součtu"
+
+#: crates/dc-gui/src/checksum_view.rs
+#, rust-format
+msgid "Checked: {count} file matches"
+msgid_plural "Checked: all {count} files match"
+msgstr[0] "Ověřeno: {count} soubor odpovídá"
+msgstr[1] "Ověřeno: všechny {count} soubory odpovídají"
+msgstr[2] "Ověřeno: všech {count} souborů odpovídá"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "The file it is the checksum of is not here"
+msgid_plural "None of the files it has checksums of is here"
+msgstr[0] "Soubor, ke kterému součet patří, tu není"
+msgstr[1] "Žádný ze souborů se součty tu není"
+msgstr[2] "Žádný ze souborů se součty tu není"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "matches"
+msgstr "odpovídá"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "does NOT match"
+msgstr "NEODPOVÍDÁ"
+
+#: crates/dc-gui/src/checksum_view.rs
+msgid "not here"
+msgstr "chybí"
