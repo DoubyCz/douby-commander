@@ -142,6 +142,12 @@ pub enum Command {
     RightEqualLeft,
     /// Divider between the panels to `percent` of the width (double click: 50).
     PanelsSplitterPerPos { percent: u8 },
+    /// "Save Position": the window (maximized or its size) and the divider
+    /// for the next start.
+    ConfigSavePos,
+    /// "Save Settings": the directories of the panels and the active one
+    /// for the next start.
+    ConfigSaveSettings,
 }
 
 /// Parameter `trashcan` of `cm_Delete`: whether to use the trash follows
@@ -166,7 +172,7 @@ impl TrashChoice {
 
 impl Command {
     /// All commands with default parameters, for listings and for parsing.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 60] = [
         Self::Open,
         Self::ChangeDirToParent,
         Self::FocusSwap,
@@ -225,6 +231,8 @@ impl Command {
         Self::TransferRight,
         Self::RightEqualLeft,
         Self::PanelsSplitterPerPos { percent: 50 },
+        Self::ConfigSavePos,
+        Self::ConfigSaveSettings,
     ];
 
     /// Name as used in shortcut files and on the command line, without parameters.
@@ -289,6 +297,8 @@ impl Command {
             Self::TransferRight => "cm_TransferRight",
             Self::RightEqualLeft => "cm_RightEqualLeft",
             Self::PanelsSplitterPerPos { .. } => "cm_PanelsSplitterPerPos",
+            Self::ConfigSavePos => "cm_ConfigSavePos",
+            Self::ConfigSaveSettings => "cm_ConfigSaveSettings",
         }
     }
 

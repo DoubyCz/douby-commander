@@ -12,7 +12,8 @@ use dc_core::keymap::{Key, Keymap, Shortcut};
 use dc_core::mask::{MaskList, MaskOptions};
 use dc_core::FileItem;
 use dc_core::path_input;
-use dc_core::startup::{self, Startup};
+use dc_core::startup::{self, Side, Startup};
+use dc_core::stored_settings::StoredSettingsError;
 use dc_i18n::{fill, gettext, ngettext, plural_count};
 use dc_ops::{
     DeleteMode, DeleteOperation, Destination, ExtractOperation, QueueId, SetAttributesOperation, TransferMode, TransferOperation,
@@ -30,7 +31,7 @@ use crate::operations::{OperationsUi, QueueMemory};
 use crate::panel_view::{DropMode, PanelView, ViewMode, not_in_archives};
 use crate::quick_view::QuickView;
 use crate::splitter::Splitter;
-use crate::settings::{self, Settings};
+use crate::settings::{self, SavedWindow, Settings};
 use crate::{about, context_menu, dialogs, keys, menu, multi_rename, properties};
 
 pub struct Commander {
@@ -130,10 +131,7 @@ impl Commander {
         if let Some(window) = &window {
             menu::show_hidden_checked(window, show);
         }
-        if let Err(err) = settings::store_show_hidden(show) {
-            let message = fill(&gettext("Cannot save the settings: {path}"), &[("path", &err.path.display())]);
-            dialogs::show_error(window.as_ref(), &message, &err.reason);
-        }
+        self.report_save_error(settings::store_show_hidden(show));
     }
 
     pub fn settings(&self) -> &Settings {
@@ -272,6 +270,37 @@ impl Commander {
                     splitter.set_percent(percent);
                 }
             }
+            Command::ConfigSavePos => self.report_save_error(self.save_window()),
+            Command::ConfigSaveSettings => self.report_save_error(self.save_panels()),
+        }
+    }
+
+    /// "Save Settings" (and the window closing): where the panels are and
+    /// which one is active, for the next start.
+    pub fn save_panels(&self) -> Result<(), StoredSettingsError> {
+        let active = if self.active.get() == 0 { Side::Left } else { Side::Right };
+        settings::store_panels(&self.panels[0].path(), &self.panels[1].path(), active)
+    }
+
+    /// "Save Position" (and the window closing): the window maximized, or
+    /// its size, and the divider, for the next start. The size is the one
+    /// GTK keeps for the window not maximized, tiled or full screen: what
+    /// the user made it, not what the desktop gave it.
+    pub fn save_window(&self) -> Result<(), StoredSettingsError> {
+        let Some(window) = self.active().window() else { return Ok(()) };
+        let (width, height) = window.default_size();
+        let saved = SavedWindow {
+            maximized: window.is_maximized(),
+            size: (width > 0 && height > 0).then_some((width, height)),
+            splitter: self.splitter.get().map(|splitter| splitter.hundredths()),
+        };
+        settings::store_window(&saved)
+    }
+
+    fn report_save_error(&self, saved: Result<(), StoredSettingsError>) {
+        if let Err(err) = saved {
+            let message = fill(&gettext("Cannot save the settings: {path}"), &[("path", &err.path.display())]);
+            dialogs::show_error(self.active().window().as_ref(), &message, &err.reason);
         }
     }
 

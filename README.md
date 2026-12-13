@@ -70,6 +70,10 @@ the icons view.*
   or into the panel, to copy, move or delete them as files of a directory
 - Add-ons: Linux tools instead of plugins, see below
 - Ctrl+. shows hidden files, also from the Show menu
+- The directories of the panels, the window (maximized or its size) and the divider are
+  kept for the next start when the window closes, or right away with Save Settings and Save
+  Position in the Configuration menu. In `~/.config/doubycmd/settings.toml`,
+  `[save_on_exit]` with `panels = false` or `window = false` keeps them only from the menu
 - Alt+Enter shows the properties of files in one window, which also changes them: owner and
   group, read, write and execute (for many files at once, also inside directories, with
   execute only where it belongs, as `chmod X`), times; flags of the file system, extended

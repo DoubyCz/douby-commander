@@ -69,22 +69,12 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
         cover
     });
     let splitter = Splitter::new(&covers[0], &covers[1]);
+    if let Some(saved) = commander.settings().window.splitter {
+        splitter.set_hundredths(saved);
+    }
     commander.set_splitter(Rc::clone(&splitter));
     commander.set_covers(covers);
-    for (index, panel) in commander.panels().iter().enumerate() {
-        let weak = Rc::downgrade(&commander);
-        panel.connect_focus_enter(move || {
-            if let Some(commander) = weak.upgrade() {
-                commander.set_active(index);
-            }
-        });
-        let weak = Rc::downgrade(&commander);
-        panel.connect_path_entered(move |text, by_button| {
-            if let Some(commander) = weak.upgrade() {
-                commander.enter_path(index, &text, by_button);
-            }
-        });
-    }
+    connect_panels(&commander);
 
     let window = gtk::ApplicationWindow::builder()
         .application(app)
@@ -92,6 +82,7 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
         .default_width(1200)
         .default_height(750)
         .build();
+    keep_between_runs(&window, &commander);
 
     // Layout of the original from top to bottom: menu, toolbar, panels (each
     // with drive bar, header and tabs), operations row, function keys.
@@ -132,7 +123,8 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
         function_bar.play_wave();
     }
     commander.set_active(0);
-    commander.apply_startup(startup);
+    // Where the panels were saved, unless the command line says otherwise.
+    commander.apply_startup(&startup.clone().over_saved(commander.settings().panels.clone()));
     // At home the panels the command line did not send elsewhere: listed
     // once the window is on its way, with the hidden files as set.
     for panel in commander.panels() {
@@ -166,6 +158,52 @@ fn panels(dir: PathBuf) -> [Rc<PanelView>; 2] {
     let source = Arc::new(dc_vfs::Vfs::default());
     let watcher = Watcher::new();
     [PanelView::new(dir.clone(), Arc::clone(&source), Rc::clone(&watcher)), PanelView::new(dir, source, watcher)]
+}
+
+/// A panel the keyboard goes into becomes the active one; a path typed
+/// above it is gone to.
+fn connect_panels(commander: &Rc<Commander>) {
+    for (index, panel) in commander.panels().iter().enumerate() {
+        let weak = Rc::downgrade(commander);
+        panel.connect_focus_enter(move || {
+            if let Some(commander) = weak.upgrade() {
+                commander.set_active(index);
+            }
+        });
+        let weak = Rc::downgrade(commander);
+        panel.connect_path_entered(move |text, by_button| {
+            if let Some(commander) = weak.upgrade() {
+                commander.enter_path(index, &text, by_button);
+            }
+        });
+    }
+}
+
+/// The window as saved ("Save Position"), and the panels and the window
+/// saved when it closes, as the original does by default (the file says
+/// when not). Whether it is maximized the desktop decides: Plasma and
+/// GNOME do it, Omarchy ignores the request and tiles the window as any
+/// other.
+fn keep_between_runs(window: &gtk::ApplicationWindow, commander: &Rc<Commander>) {
+    let saved = commander.settings().window;
+    if let Some((width, height)) = saved.size {
+        window.set_default_size(width, height);
+    }
+    if saved.maximized {
+        window.maximize();
+    }
+    let closing = Rc::downgrade(commander);
+    window.connect_close_request(move |_| {
+        if let Some(commander) = closing.upgrade() {
+            let save = commander.settings().save_on_exit;
+            let saved = [save.panels.then(|| commander.save_panels()), save.window.then(|| commander.save_window())];
+            // No dialog any more, the window is going.
+            for err in saved.into_iter().flatten().filter_map(Result::err) {
+                glib::g_warning!("doubycmd", "{err}");
+            }
+        }
+        glib::Propagation::Proceed
+    });
 }
 
 /// After operations: the panels list again, and the keyboard goes back to

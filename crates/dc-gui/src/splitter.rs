@@ -112,6 +112,18 @@ impl Splitter {
         self.apply();
     }
 
+    /// The share of the left panel in hundredths of a percent, as saved
+    /// ("Save Position").
+    pub fn hundredths(&self) -> u16 {
+        self.ratio.get().0
+    }
+
+    /// The share saved last time, see [`Splitter::hundredths`].
+    pub fn set_hundredths(&self, hundredths: u16) {
+        self.ratio.set(Ratio(hundredths.min(10_000)));
+        self.apply();
+    }
+
     fn connect_signals(self: &Rc<Self>) {
         // A new size (first layout, window resized): keep the ratio. The
         // notification comes during layout, where a new position does not

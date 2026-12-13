@@ -52,6 +52,23 @@ impl<T> Startup<T> {
     pub fn is_empty(&self) -> bool {
         self.left.is_none() && self.right.is_none() && self.active.is_none() && self.active_path.is_none()
     }
+
+    /// The command line over what was saved last time (`saved`: the
+    /// panels and the active one): a panel the command line names goes
+    /// there, the other one where it was. A panel goes only once (its
+    /// saved directory is not listed for nothing).
+    #[must_use]
+    pub fn over_saved(self, saved: Self) -> Self {
+        let active = self.active.or(saved.active);
+        let active_named = self.active_path.is_some().then(|| active.unwrap_or(Side::Left));
+        let saved_unless = |side: Side, path: Option<T>| path.filter(|_| active_named != Some(side));
+        Self {
+            left: self.left.or_else(|| saved_unless(Side::Left, saved.left)),
+            right: self.right.or_else(|| saved_unless(Side::Right, saved.right)),
+            active,
+            active_path: self.active_path,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,6 +150,32 @@ mod tests {
     use std::fs;
 
     use super::*;
+
+    #[test]
+    fn the_command_line_wins_over_the_saved_panels() {
+        let saved = || Startup { left: Some("L"), right: Some("R"), active: Some(Side::Right), active_path: None };
+        let none = Startup { left: None, right: None, active: None, active_path: None };
+        // Nothing on the command line: as saved.
+        assert_eq!(none.clone().over_saved(saved()), saved());
+        // One path: for the saved active panel (right), the left as saved.
+        let one = Startup { active_path: Some("X"), ..none.clone() };
+        assert_eq!(
+            one.over_saved(saved()),
+            Startup { left: Some("L"), right: None, active: Some(Side::Right), active_path: Some("X") }
+        );
+        // -P L with a path: the left goes there, the right as saved.
+        let left = Startup { active: Some(Side::Left), active_path: Some("X"), ..none.clone() };
+        assert_eq!(
+            left.over_saved(saved()),
+            Startup { left: None, right: Some("R"), active: Some(Side::Left), active_path: Some("X") }
+        );
+        // Both panels named: nothing saved is used but the active one.
+        let both = Startup { left: Some("A"), right: Some("B"), ..none };
+        assert_eq!(
+            both.over_saved(saved()),
+            Startup { left: Some("A"), right: Some("B"), active: Some(Side::Right), active_path: None }
+        );
+    }
 
     #[test]
     fn one_path_is_for_the_active_panel_two_for_both() {

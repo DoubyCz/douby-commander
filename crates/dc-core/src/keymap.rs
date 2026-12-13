@@ -361,6 +361,8 @@ mod tests {
             Command::Addons,
             // Menu only, as in the original.
             Command::SetFileProperties,
+            Command::ConfigSavePos,
+            Command::ConfigSaveSettings,
             // No shortcut in the original either; a double click on the path.
             Command::EditPath,
             // Menu and toolbar; the keyboard has F9 for all of them.
