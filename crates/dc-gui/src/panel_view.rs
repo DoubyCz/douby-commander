@@ -2682,8 +2682,10 @@ pub enum DropMode {
 pub fn drop_mode(target: &gtk::DropTarget) -> DropMode {
     let shift = target.current_event_state().contains(gdk::ModifierType::SHIFT_MASK);
     // Never offered as the preferred action (see `drop_action`): moving
-    // here is the desktop's choice.
-    let desktop_moves = target.current_drop().is_some_and(|drop| drop.actions() == gdk::DragAction::MOVE);
+    // here is the desktop's choice. Only in a drag of another application:
+    // in our own the keys are seen, and GTK gives MOVE without any.
+    let desktop_moves =
+        target.current_drop().is_some_and(|drop| drop.drag().is_none() && drop.actions() == gdk::DragAction::MOVE);
     if shift || desktop_moves { DropMode::Move } else { DropMode::Ask }
 }
 
