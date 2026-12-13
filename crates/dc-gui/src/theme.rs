@@ -45,8 +45,11 @@ const BASE_CSS: &str = "
 .dc-function-bar button {
     transition: background-color 250ms ease-in-out, color 250ms ease-in-out;
 }
+/* .dc-held: lit while what the button started goes on (`FunctionBar::hold`):
+   the quick view open, its dialog or progress window on screen. */
 .dc-function-bar button.dc-wave,
-.dc-function-bar button.dc-wave:disabled {
+.dc-function-bar button.dc-wave:disabled,
+.dc-function-bar button.dc-held {
     background-image: none;
     background-color: var(--dc-wave-bg-color);
     color: var(--dc-wave-fg-color);

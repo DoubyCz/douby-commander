@@ -2,7 +2,8 @@
 //! original): "View F3" ... "Exit Alt+X". Captions take the shortcut from
 //! the keymap, so they stay right after rebinding.
 
-use std::rc::Rc;
+use std::cell::Cell;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use dc_core::command::{Command, TrashChoice};
@@ -39,11 +40,45 @@ pub struct FunctionBar {
     /// the keys show ("F3", "F4"), all of them.
     bin: adw::BreakpointBin,
     buttons: Vec<gtk::Button>,
+    /// Per button, how many things hold it lit (see [`FunctionBar::hold`]).
+    held: Vec<Cell<u32>>,
+    this: Weak<Self>,
+}
+
+/// Keeps a function key button lit while what it started goes on: the
+/// quick view open, a dialog on screen, a progress window. Dropped, the
+/// button goes out (once nothing else holds it), so it cannot stay lit
+/// by mistake: a dialog closed any way drops what it holds.
+pub struct Held {
+    bar: Weak<FunctionBar>,
+    index: usize,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if let Some(bar) = self.bar.upgrade() {
+            let count = bar.held[self.index].get().saturating_sub(1);
+            bar.held[self.index].set(count);
+            if count == 0 {
+                bar.buttons[self.index].remove_css_class("dc-held");
+            }
+        }
+    }
 }
 
 impl FunctionBar {
     pub fn widget(&self) -> &adw::BreakpointBin {
         &self.bin
+    }
+
+    /// Lights the button of `command` until the result is dropped; `None`
+    /// when no button runs it.
+    pub fn hold(&self, command: Command) -> Option<Held> {
+        let same = |button: Command| std::mem::discriminant(&button) == std::mem::discriminant(&command);
+        let index = BUTTONS.iter().position(|(_, button)| same(*button))?;
+        self.held[index].set(self.held[index].get() + 1);
+        self.buttons[index].add_css_class("dc-held");
+        Some(Held { bar: self.this.clone(), index })
     }
 
     /// Runs the wave over the buttons once, unless the system turned
@@ -62,7 +97,7 @@ impl FunctionBar {
     }
 }
 
-pub fn build(commander: &Rc<Commander>) -> FunctionBar {
+pub fn build(commander: &Rc<Commander>) -> Rc<FunctionBar> {
     let bar = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).homogeneous(true).build();
     bar.add_css_class("dc-function-bar");
     let mut buttons = Vec::with_capacity(BUTTONS.len());
@@ -101,7 +136,8 @@ pub fn build(commander: &Rc<Commander>) -> FunctionBar {
     // height is the row's.
     let bin = adw::BreakpointBin::builder().child(&bar).width_request(1).height_request(1).build();
     compact_when_narrow(&bin, &bar, captions);
-    FunctionBar { bin, buttons }
+    let held = buttons.iter().map(|_| Cell::new(0)).collect();
+    Rc::new_cyclic(|this| FunctionBar { bin, buttons, held, this: this.clone() })
 }
 
 /// Below the width the buttons with captions need, the captions go. That

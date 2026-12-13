@@ -100,6 +100,7 @@ pub fn build(app: &gtk::Application, startup: &Startup<PathBuf>) -> Weak<Command
     content.append(strip.widget());
     let function_bar = function_bar::build(&commander);
     content.append(function_bar.widget());
+    commander.set_function_bar(Rc::clone(&function_bar));
     window.set_child(Some(&content));
     // The window keeps the bookmarks (and their file monitor) alive.
     window.connect_destroy(move |_| drop(Rc::clone(&bookmarks)));

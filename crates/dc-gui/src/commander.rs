@@ -26,6 +26,7 @@ use gtk::{gdk, glib};
 use crate::addons::{AddonsUi, Strip};
 use crate::copy_dialog;
 use crate::find_files::{self, FindWindow};
+use crate::function_bar::{FunctionBar, Held};
 use crate::launch::{self, LaunchError};
 use crate::operations::{OperationsUi, QueueMemory};
 use crate::panel_view::{DropMode, PanelView, ViewMode, not_in_archives};
@@ -45,6 +46,9 @@ pub struct Commander {
     strip: Rc<Strip>,
     /// Set by the window once the panels are laid out.
     splitter: OnceCell<Rc<Splitter>>,
+    function_bar: OnceCell<Rc<FunctionBar>>,
+    /// F3 lit while the quick view is open.
+    quick_view_held: RefCell<Option<Held>>,
     quick_view: Rc<QuickView>,
     /// The panel whose place the quick view takes while it is open.
     quick_view_side: Cell<Option<usize>>,
@@ -105,6 +109,8 @@ impl Commander {
             strip,
             addons,
             splitter: OnceCell::new(),
+            function_bar: OnceCell::new(),
+            quick_view_held: RefCell::default(),
             quick_view_side: Cell::new(None),
             covers: OnceCell::new(),
             quick_view_pending: Cell::new(false),
@@ -141,6 +147,16 @@ impl Commander {
     pub fn set_splitter(&self, splitter: Rc<Splitter>) {
         // Only one window and one divider; a second call changes nothing.
         let _ = self.splitter.set(splitter);
+    }
+
+    pub fn set_function_bar(&self, bar: Rc<FunctionBar>) {
+        let _ = self.function_bar.set(bar);
+    }
+
+    /// The function key button of `command` lit until the result is
+    /// dropped: kept by a dialog, then by its progress window.
+    fn hold_key(&self, command: Command) -> Option<Held> {
+        self.function_bar.get().and_then(|bar| bar.hold(command))
     }
 
     pub fn panels(&self) -> &[Rc<PanelView>; 2] {
@@ -513,6 +529,7 @@ impl Commander {
         cover.set_visible_child(self.quick_view.widget());
         self.quick_view_side.set(Some(side));
         self.quick_view.show(self.active().quick_view_subject());
+        *self.quick_view_held.borrow_mut() = self.hold_key(Command::QuickView { close: false });
     }
 
     /// Esc, F3 again, Tab: the other panel is back, untouched.
@@ -522,6 +539,7 @@ impl Commander {
         cover.set_visible_child_name("files");
         cover.remove(self.quick_view.widget());
         self.quick_view.hide();
+        self.quick_view_held.take();
     }
 
     /// The cursor of the active panel moved: the quick view shows the new
@@ -619,7 +637,7 @@ impl Commander {
         };
         let operations = Rc::clone(&self.operations);
         properties::show(panel.window().as_ref(), paths, page, move |paths, changes| {
-            operations.start(Box::new(SetAttributesOperation::new(paths, changes)), QueueId::Free, QueueMemory::Transfer);
+            operations.start(Box::new(SetAttributesOperation::new(paths, changes)), QueueId::Free, QueueMemory::Transfer, None);
         });
     }
 
@@ -710,7 +728,11 @@ impl Commander {
         let panel = Rc::clone(self.active());
         let dir = panel.path();
         let this = Rc::downgrade(self);
+        // F7 lit while the name is asked for (dropped with the dialog or
+        // once the directory is made).
+        let key = self.hold_key(Command::MakeDir);
         dialogs::ask_new_directory(panel.window().as_ref(), move |name| {
+            let _key = key;
             let Some(this) = this.upgrade() else { return };
             let name = name.trim();
             if !name.is_empty() {
@@ -837,8 +859,10 @@ impl Commander {
 
         let operations = Rc::clone(&self.operations);
         let (last_queue, new_queue) = (operations.last_queue(QueueMemory::Delete), operations.new_queue());
+        // F8 lit while asked, then while deleting is shown.
+        let key = self.hold_key(Command::Delete { trash });
         dialogs::confirm_operation(panel.window().as_ref(), &question, last_queue, new_queue, move |queue| {
-            operations.start(Box::new(DeleteOperation::new(LocalFs, paths, mode)), queue, QueueMemory::Delete);
+            operations.start(Box::new(DeleteOperation::new(LocalFs, paths, mode)), queue, QueueMemory::Delete, key);
         });
     }
 
@@ -899,7 +923,9 @@ impl Commander {
         }
         let destination = Destination { dir: dir.to_owned(), mask: None };
         let operation = Box::new(TransferOperation::new(mode, paths, destination, TransferOptions::default()));
-        self.operations.start(operation, QueueId::Free, QueueMemory::Transfer);
+        // As F5 and F6: their key lit while the progress window shows it.
+        let key = self.hold_key(if moving { Command::Rename } else { Command::Copy });
+        self.operations.start(operation, QueueId::Free, QueueMemory::Transfer, key);
         // As F5: marks go once the operation is on its way.
         if let Some(source) = source {
             source.mark_all(false);
@@ -911,6 +937,9 @@ impl Commander {
     fn confirm_transfer(&self, panel: &PanelView, transfer: Transfer) {
         let Transfer { mode, names, paths, dir, target, archive, extract_bytes, source } = transfer;
         let operations = Rc::clone(&self.operations);
+        // F5 or F6 lit while the dialog asks and then while the progress
+        // window shows the operation (a dialog cancelled drops it).
+        let key = self.hold_key(if mode == TransferMode::Copy { Command::Copy } else { Command::Rename });
         let request = copy_dialog::Request {
             mode,
             message: transfer_question(&names, mode),
@@ -932,7 +961,7 @@ impl Commander {
                 )),
                 None => Box::new(TransferOperation::new(mode, paths.clone(), destination, confirmed.options)),
             };
-            operations.start(operation, confirmed.queue, QueueMemory::Transfer);
+            operations.start(operation, confirmed.queue, QueueMemory::Transfer, key);
             // As the original: marks go once the operation is on its way.
             if let Some(source) = &source {
                 source.mark_all(false);

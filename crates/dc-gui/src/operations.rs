@@ -16,6 +16,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::dialogs;
+use crate::function_bar::Held;
 use crate::progress_window::{self, ProgressWindow};
 
 /// What a progress window or a row item follows.
@@ -55,6 +56,9 @@ pub struct OperationsUi {
     row: gtk::Box,
     row_items: RefCell<Vec<(Follow, RowItem)>>,
     windows: RefCell<HashMap<Follow, Rc<ProgressWindow>>>,
+    /// The function key that started what a progress window shows, lit
+    /// while the window is on screen (gone: done, or down to the row).
+    held_keys: RefCell<HashMap<Follow, Held>>,
     /// Question dialogs on screen, closed when the question goes away.
     questions: RefCell<HashMap<OperationId, gio::Cancellable>>,
     timer: RefCell<Option<glib::SourceId>>,
@@ -72,6 +76,7 @@ impl OperationsUi {
             row,
             row_items: RefCell::default(),
             windows: RefCell::default(),
+            held_keys: RefCell::default(),
             questions: RefCell::default(),
             timer: RefCell::default(),
             last_queue: [Cell::new(1), Cell::new(1)],
@@ -101,16 +106,25 @@ impl OperationsUi {
     /// Runs `operation` in `queue`. Its progress window opens unless it has
     /// to wait in a queue (`ShowOperation` of the original).
     /// `dialog` remembers a numbered queue for its next "Add To Queue #N".
-    pub fn start(&self, operation: Box<dyn Operation>, queue: QueueId, dialog: QueueMemory) {
+    /// `key`, the function key that started it, stays lit while its
+    /// progress window is on screen.
+    pub fn start(&self, operation: Box<dyn Operation>, queue: QueueId, dialog: QueueMemory, key: Option<Held>) {
         if let QueueId::Numbered(number) = queue {
             self.last_queue[dialog as usize].set(number);
         }
         let id = self.manager.add(operation, queue);
         let queue_length = self.manager.operations().iter().filter(|info| info.queue == queue).count();
-        match queue {
-            QueueId::Free => self.open_window(Follow::Operation(id)),
-            QueueId::Numbered(_) if queue_length == 1 => self.open_window(Follow::Queue(queue)),
-            QueueId::Numbered(_) => {}
+        let follow = match queue {
+            QueueId::Free => Some(Follow::Operation(id)),
+            QueueId::Numbered(_) if queue_length == 1 => Some(Follow::Queue(queue)),
+            // Waiting in a queue, no window: the key goes out.
+            QueueId::Numbered(_) => None,
+        };
+        if let Some(follow) = follow {
+            self.open_window(follow);
+            if let Some(key) = key {
+                self.held_keys.borrow_mut().insert(follow, key);
+            }
         }
         self.ensure_timer();
         self.refresh();
@@ -125,6 +139,7 @@ impl OperationsUi {
         let window = ProgressWindow::new(self.main_window().as_ref(), self.manager.clone(), move || {
             if let Some(this) = this.upgrade() {
                 this.windows.borrow_mut().remove(&follow);
+                this.held_keys.borrow_mut().remove(&follow);
                 // The row may have to show the operation now.
                 glib::idle_add_local_once(move || this.refresh());
             }
