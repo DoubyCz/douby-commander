@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 use dc_core::command::Command;
 use dc_core::format;
-use dc_i18n::{fill, gettext};
+use dc_i18n::{fill, gettext, pgettext};
 use dc_core::source_bookmarks::{Bookmark, BookmarksError, SourceBookmarks, Target};
 use dc_vfs::mounts::{self, DriveKind, MountPoint};
 use gtk::prelude::*;
@@ -204,8 +204,9 @@ fn set_current(button: &gtk::Widget, current: bool) {
     }
 }
 
-/// The button of `bookmark`: a click leads to its path, the arrow opens
-/// the bookmarks in it, nested menus to any depth. `inherited` is the text
+/// The button of `bookmark`: a click leads to its path, or with bookmarks
+/// in it opens them (its own path first, as "All"), nested menus to any
+/// depth. `inherited` is the text
 /// for "cannot be opened" from above, `menus` the menus it lies in (all
 /// close on a click), from the bar. Every local directory it and the
 /// bookmarks in it lead to goes into `paths`.
@@ -227,42 +228,38 @@ fn bookmark_widget(
         close_on_click(&button, menus);
         button.upcast()
     } else {
+        // A click always opens the menu (Jirka 13. 12. 2026). Its own
+        // source, when it has one, is the first item, "All", then the
+        // sources in it after a line.
         let menu = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let popover = gtk::Popover::builder().child(&menu).build();
         let mut inner = menus.to_vec();
         inner.push(popover.downgrade());
+        let tooltip = link.as_ref().map(|link| target_tooltip(&link.target));
+        if let Some(link) = link {
+            let all = pgettext("source bookmark", "All");
+            let all_content = bookmark_content(&all, bookmark.icon.as_deref(), Some(&link.target));
+            let button = target_button(opener, &all_content, Some(link));
+            close_on_click(&button, &inner);
+            button.add_css_class("dc-source-bookmark");
+            menu.append(&button);
+            menu.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        }
         for child in &bookmark.children {
             menu.append(&bookmark_widget(opener, child, unavailable, &inner, paths));
         }
         // In a menu the bookmarks in it open beside it, as in a browser.
         let direction = if in_menu { gtk::ArrowType::Right } else { gtk::ArrowType::Down };
-        if let Some(link) = link {
-            let button = adw::SplitButton::builder()
-                .child(&content)
-                .popover(&popover)
-                .direction(direction)
-                .focusable(false)
-                .focus_on_click(false)
-                .tooltip_text(target_tooltip(&link.target))
-                .build();
-            let (opener, menus) = (Rc::downgrade(opener), menus.to_vec());
-            button.connect_clicked(move |_| {
-                pop_down(&menus);
-                if let Some(opener) = opener.upgrade() {
-                    opener.open_link(&link);
-                }
-            });
-            button.upcast()
-        } else {
-            gtk::MenuButton::builder()
-                .child(&content)
-                .popover(&popover)
-                .direction(direction)
-                .focusable(false)
-                .focus_on_click(false)
-                .build()
-                .upcast()
-        }
+        let button = gtk::MenuButton::builder()
+            .child(&content)
+            .popover(&popover)
+            .direction(direction)
+            .always_show_arrow(true)
+            .focusable(false)
+            .focus_on_click(false)
+            .build();
+        button.set_tooltip_text(tooltip.as_deref());
+        button.upcast()
     };
     widget.add_css_class("flat");
     widget.add_css_class("dc-source-bookmark");
@@ -279,8 +276,15 @@ fn bookmark_content(name: &str, icon: Option<&str>, target: Option<&Target>) -> 
     });
     let content = gtk::Box::builder().spacing(4).build();
     content.append(&gtk::Image::from_icon_name(icon));
-    content.append(&gtk::Label::new(Some(name)));
+    content.append(&bar_label(name));
     content
+}
+
+/// A name on a button of the bar: long ones shortened in the middle (a
+/// mount point of Docker is a hash of 64 characters), so that a long name
+/// does not make the whole panel wide. The tooltip has it whole.
+fn bar_label(text: &str) -> gtk::Label {
+    gtk::Label::builder().label(text).ellipsize(gtk::pango::EllipsizeMode::Middle).max_width_chars(28).build()
 }
 
 fn target_tooltip(target: &Target) -> String {
@@ -351,7 +355,7 @@ fn bookmarks_error_button(error: &BookmarksError) -> gtk::Button {
 fn drive_button(opener: &Rc<Opener>, drive: &MountPoint, flat: bool) -> gtk::Button {
     let content = gtk::Box::builder().spacing(4).build();
     content.append(&gtk::Image::from_icon_name(drive_icon(drive.kind)));
-    content.append(&gtk::Label::new(Some(&drive.display_name())));
+    content.append(&bar_label(&drive.display_name()));
     let tooltip = if drive.fs_type.is_empty() {
         drive.path.display().to_string()
     } else {

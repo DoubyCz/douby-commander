@@ -27,8 +27,9 @@ A path may use `~` and `$VARIABLES`; a relative path is relative to your home di
 ## Nesting
 
 Bookmarks in a bookmark are written with one more `.bookmark` for each level. On the bar
-the bookmark gets an arrow: a click on its name opens its path, the arrow opens a menu of
-the bookmarks in it. Deeper menus open beside it.
+the bookmark gets an arrow and a click opens a menu of the bookmarks in it. When it has a
+`path` of its own, that one is the first item of the menu, "All", above a line. Deeper
+menus open beside it.
 
 ```toml
 [[bookmark]]

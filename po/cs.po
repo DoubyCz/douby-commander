@@ -1093,6 +1093,11 @@ msgctxt "drop menu"
 msgid "Cancel"
 msgstr "Zrušit"
 
+#: crates/dc-gui/src/panel_column.rs
+msgctxt "source bookmark"
+msgid "All"
+msgstr "Všechny"
+
 #: crates/dc-gui/src/panel_view.rs
 msgctxt "dragged items"
 msgid "{count} file/folder"
