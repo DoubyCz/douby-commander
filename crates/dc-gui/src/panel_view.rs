@@ -32,7 +32,7 @@ use crate::file_row::{FileRow, Glow, RowTexts, glow_columns};
 use crate::settings::IconStyle;
 use crate::panel_terminal::PanelTerminal;
 use crate::pixels::Pixels;
-use crate::quick_view::Subject;
+use crate::quick_view::{Place, Subject};
 use crate::path_edit::PathEdit;
 use crate::rename_edit::RenameEdit;
 use crate::watcher::{Batch, Watcher};
@@ -2174,6 +2174,18 @@ impl PanelView {
 
     /// What the quick view shows for the item under the cursor: `..` is
     /// the directory above.
+    /// Where the panel is for the quick view to follow: its directory and
+    /// the item under the cursor (`None` on `..`); `None` in an archive or
+    /// a list of items found, which are no directory on disk.
+    pub fn quick_view_place(&self) -> Option<Place> {
+        if self.in_archive() || self.is_found() {
+            return None;
+        }
+        let panel = self.panel.borrow();
+        let cursor = panel.current_item().filter(|item| !item.is_parent()).map(|item| panel.item_path(item));
+        Some(Place { dir: panel.path().to_owned(), cursor })
+    }
+
     pub fn quick_view_subject(&self) -> Option<Subject> {
         let panel = self.panel.borrow();
         let item = panel.current_item()?;

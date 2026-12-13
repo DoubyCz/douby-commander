@@ -51,20 +51,42 @@ pub struct Progress {
 }
 
 /// Scans the directory `root`, telling `found` each item right under it
-/// as soon as it is done (the map grows while the scan goes on). `None`
-/// when `cancel` was raised or `root` cannot be read.
-pub fn scan(root: &Path, cancel: &AtomicBool, progress: &Progress, mut found: impl FnMut(Node)) -> Option<()> {
+/// as soon as it is done (the map grows while the scan goes on). `known`,
+/// an item of it scanned before (the map of a subdirectory, grown to its
+/// parent), comes first and is not scanned again. `None` when `cancel` was
+/// raised or `root` cannot be read.
+pub fn scan(root: &Path, known: Option<Node>, cancel: &AtomicBool, progress: &Progress, mut found: impl FnMut(Node)) -> Option<()> {
     let device = fs::metadata(root).ok()?.dev();
     let entries = fs::read_dir(root).ok()?;
+    let known_name = known.as_ref().map(|node| node.name.clone());
+    if let Some(node) = known {
+        found(node);
+    }
     for entry in entries.flatten() {
         if cancel.load(Ordering::Relaxed) {
             return None;
+        }
+        if known_name.as_deref() == Some(entry.file_name().to_string_lossy().as_ref()) {
+            continue;
         }
         if let Some(node) = scan_item(&entry.path(), device, cancel, progress) {
             found(node);
         }
     }
     (!cancel.load(Ordering::Relaxed)).then_some(())
+}
+
+/// The node at `names` under `node` (`[]`: `node` itself); `None` when one
+/// of them is not there (not scanned yet, or among the small ones).
+#[must_use]
+pub fn find<'a>(node: &'a Node, names: &[String]) -> Option<&'a Node> {
+    names.iter().try_fold(node, |node, name| node.children.iter().find(|child| child.is_named(name)))
+}
+
+impl Node {
+    fn is_named(&self, name: &str) -> bool {
+        !matches!(self.kind, Kind::Rest(_)) && self.name == name
+    }
 }
 
 fn scan_item(path: &Path, device: u64, cancel: &AtomicBool, progress: &Progress) -> Option<Node> {
@@ -241,7 +263,7 @@ mod tests {
         std::os::unix::fs::symlink(dir.path().join("top"), dir.path().join("link")).unwrap();
         let (cancel, progress) = (AtomicBool::new(false), Progress::default());
         let mut found = Vec::new();
-        scan(dir.path(), &cancel, &progress, |node| found.push(node)).unwrap();
+        scan(dir.path(), None, &cancel, &progress, |node| found.push(node)).unwrap();
         found.sort_by(|a, b| a.name.cmp(&b.name));
         let names: Vec<&str> = found.iter().map(|node| node.name.as_str()).collect();
         assert_eq!(names, ["a", "link", "top"]);
@@ -250,7 +272,21 @@ mod tests {
         assert_eq!(found[0].children[0].name, "b");
         assert_eq!(found[1].size, 0, "a link takes no space");
         assert_eq!(progress.bytes.load(Ordering::Relaxed), 5400);
+        // Found by names, the way down.
+        let tree = Node { name: String::new(), size: 0, kind: Kind::Directory, children: found.clone() };
+        assert_eq!(find(&tree, &["a".to_owned(), "b".to_owned(), "big".to_owned()]).map(|node| node.size), Some(5000));
+        assert_eq!(find(&tree, &["a".to_owned(), "none".to_owned()]), None);
+        assert_eq!(find(&tree, &[]).map(|node| node.children.len()), Some(3));
+
+        // A part known already is not scanned again: it comes as it was.
+        let mut known = found[0].clone();
+        known.size = 1;
+        let mut again = Vec::new();
+        scan(dir.path(), Some(known), &cancel, &progress, |node| again.push(node)).unwrap();
+        assert_eq!(again.iter().filter(|node| node.name == "a").map(|node| node.size).collect::<Vec<_>>(), [1]);
+        assert_eq!(again.len(), 3);
+
         cancel.store(true, Ordering::Relaxed);
-        assert_eq!(scan(dir.path(), &cancel, &progress, |_| {}), None);
+        assert_eq!(scan(dir.path(), None, &cancel, &progress, |_| {}), None);
     }
 }

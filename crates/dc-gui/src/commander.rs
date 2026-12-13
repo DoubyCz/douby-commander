@@ -30,7 +30,7 @@ use crate::function_bar::{FunctionBar, Held};
 use crate::launch::{self, LaunchError};
 use crate::operations::{OperationsUi, QueueMemory};
 use crate::panel_view::{DropMode, PanelView, ViewMode, not_in_archives};
-use crate::quick_view::QuickView;
+use crate::quick_view::{PanelRequest, QuickView};
 use crate::splitter::Splitter;
 use crate::settings::{self, SavedWindow, Settings};
 use crate::{about, context_menu, dialogs, keys, menu, multi_rename, properties};
@@ -488,6 +488,12 @@ impl Commander {
                 this.active().open_file(&path);
             }
         });
+        let weak = Rc::downgrade(self);
+        self.quick_view.connect_request(move |request| {
+            if let Some(this) = weak.upgrade() {
+                this.quick_view_request(request);
+            }
+        });
         // The keyboard stays with the active panel, also after a click on
         // the player or the button.
         let focus = gtk::EventControllerFocus::new();
@@ -528,7 +534,7 @@ impl Commander {
         cover.add_named(self.quick_view.widget(), Some("quick-view"));
         cover.set_visible_child(self.quick_view.widget());
         self.quick_view_side.set(Some(side));
-        self.quick_view.show(self.active().quick_view_subject());
+        self.show_in_quick_view();
         *self.quick_view_held.borrow_mut() = self.hold_key(Command::QuickView { close: false });
     }
 
@@ -553,9 +559,40 @@ impl Commander {
             let Some(this) = weak.upgrade() else { return };
             this.quick_view_pending.set(false);
             if this.quick_view_side.get().is_some() {
-                this.quick_view.show(this.active().quick_view_subject());
+                this.show_in_quick_view();
             }
         });
+    }
+
+    /// The quick view shows the item under the active panel's cursor,
+    /// knowing where the panel is (a map follows it).
+    fn show_in_quick_view(&self) {
+        let panel = self.active();
+        self.quick_view.show(panel.quick_view_subject(), panel.quick_view_place().as_ref());
+    }
+
+    /// What a view of the quick view asks of the panel it belongs to (the
+    /// active one): done as the user would, the view then follows.
+    fn quick_view_request(&self, request: PanelRequest) {
+        if self.quick_view_side.get().is_none() {
+            return;
+        }
+        let panel = self.active();
+        match request {
+            PanelRequest::Focus(path) => {
+                let shown = match (path.parent(), path.file_name()) {
+                    (Some(dir), Some(name)) => panel.change_dir_focusing(dir.to_owned(), Some(name)),
+                    _ => panel.change_dir_focusing(path, None),
+                };
+                if shown {
+                    panel.focus();
+                }
+            }
+            PanelRequest::Enter(dir) => {
+                panel.change_dir(dir);
+                panel.focus();
+            }
+        }
     }
 
     /// Alt+F7, `cm_Search`: the window to find files, starting in the
@@ -602,7 +639,7 @@ impl Commander {
     /// Add-ons were installed: what uses them looks again.
     pub fn addons_installed(&self) {
         if self.quick_view_side.get().is_some() {
-            self.quick_view.show(self.active().quick_view_subject());
+            self.show_in_quick_view();
         }
         if let Some(find) = self.find.get() {
             find.addons_installed();

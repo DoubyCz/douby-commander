@@ -65,6 +65,25 @@ impl Subject {
     }
 }
 
+/// Where the panel the quick view belongs to is: its directory and the
+/// item under its cursor (`None` on `..`). A view that is a session (the
+/// map of a directory's space) follows it rather than starting anew.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub dir: PathBuf,
+    pub cursor: Option<PathBuf>,
+}
+
+/// What a view asks of the panel it belongs to; the panel does it as if
+/// the user did, and the view follows (it never moves on its own).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PanelRequest {
+    /// The cursor on this item, in its directory.
+    Focus(PathBuf),
+    /// Into this directory.
+    Enter(PathBuf),
+}
+
 /// What a worker thread found out about a file.
 struct Probe {
     kind: PreviewKind,
@@ -99,6 +118,8 @@ pub struct QuickView {
     /// Raised by every new subject: results of slower ones are dropped.
     generation: Cell<u64>,
     open: RefCell<Option<OpenFile>>,
+    /// Where the panel was when `shown` was asked for.
+    place: RefCell<Option<Place>>,
     this: Weak<Self>,
 }
 
@@ -173,6 +194,7 @@ impl QuickView {
             shown: RefCell::default(),
             generation: Cell::new(0),
             open: RefCell::default(),
+            place: RefCell::default(),
             this: this.clone(),
         });
         let weak = Rc::downgrade(&view);
@@ -198,9 +220,26 @@ impl QuickView {
         *self.open.borrow_mut() = Some(Box::new(callback));
     }
 
-    /// Shows `subject`, unless it is shown already; `None` shows nothing.
-    pub fn show(&self, subject: Option<Subject>) {
-        if *self.shown.borrow() == subject {
+    /// `request` takes what a view asks of the panel (see [`PanelRequest`]).
+    pub fn connect_request(&self, request: impl Fn(PanelRequest) + 'static) {
+        self.space.connect_request(request);
+    }
+
+    /// Shows `subject`, the item under the cursor of the panel at `place`
+    /// (`None` where it is no directory on disk: an archive, items found),
+    /// unless it is shown already; `None` shows nothing. A session on (the
+    /// map of a directory) follows the panel while it stays in it.
+    pub fn show(&self, subject: Option<Subject>, place: Option<&Place>) {
+        if *self.shown.borrow() == subject && self.place.borrow().as_ref() == place {
+            return;
+        }
+        self.place.replace(place.cloned());
+        if let Some(place) = place
+            && self.space.is_active()
+            && self.space.follow(place)
+        {
+            self.title.set_text(&place.dir.display().to_string());
+            self.shown.borrow_mut().clone_from(&subject);
             return;
         }
         self.next_generation();
@@ -212,7 +251,13 @@ impl QuickView {
         match subject {
             None => self.show_info("", "", "", None),
             Some(Subject::Directory(path)) => {
-                self.space.show(&path);
+                // On `..` the map of where the panel is, else of the
+                // directory under the cursor.
+                let root = match place {
+                    Some(place) if place.cursor.is_none() => place.dir.clone(),
+                    _ => path,
+                };
+                self.space.start(&root, place);
                 self.pages.set_visible_child_name("space");
                 self.status.set_text(&gettext("Folder"));
             }
@@ -263,6 +308,7 @@ impl QuickView {
         // The scan stopped (`next_generation`), the maps kept go too.
         self.space.forget();
         self.shown.replace(None);
+        self.place.replace(None);
     }
 
     /// Results for what was shown are dropped, its programs stopped.
