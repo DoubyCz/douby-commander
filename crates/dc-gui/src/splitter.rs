@@ -23,6 +23,10 @@ const HANDLE_TOLERANCE: f64 = 3.0;
 /// How long the panels take to slide to the active one.
 const SLIDE: Duration = Duration::from_millis(250);
 
+/// How far from the divider the mouse has to be in the other panel to show
+/// it (Jirka: the divider must stay easy to take).
+const PEEK_CLEARANCE: f64 = 20.0;
+
 /// After a slide, how long a press moving the mouse is still no drag of a
 /// row: the click that brought the panel into view.
 const DRAG_PAUSE: Duration = Duration::from_millis(150);
@@ -179,13 +183,24 @@ impl Splitter {
     /// for as long as it stays there, without making it active; a drag of
     /// files coming over it too, to drop there.
     fn peek_on_hover(self: &Rc<Self>, panel: &gtk::Widget, side: usize) {
+        // Not right beside the divider: the mouse on its way to take it
+        // would slide the panels away under it.
+        let away_from_divider = move |panel: &gtk::Widget, x: f64| {
+            let from_divider = if side == 0 { f64::from(panel.width()) - x } else { x };
+            from_divider >= PEEK_CLEARANCE
+        };
         let motion = gtk::EventControllerMotion::new();
         let weak = Rc::downgrade(self);
-        motion.connect_enter(move |_, _, _| {
-            if let Some(splitter) = weak.upgrade() {
+        let peek_at = move |controller: &gtk::EventControllerMotion, x: f64| {
+            if let (Some(splitter), Some(panel)) = (weak.upgrade(), controller.widget())
+                && away_from_divider(&panel, x)
+            {
                 splitter.peek(side);
             }
-        });
+        };
+        let at_enter = peek_at.clone();
+        motion.connect_enter(move |controller, x, _| at_enter(controller, x));
+        motion.connect_motion(move |controller, x, _| peek_at(controller, x));
         let weak = Rc::downgrade(self);
         motion.connect_leave(move |_| {
             if let Some(splitter) = weak.upgrade() {
@@ -195,11 +210,16 @@ impl Splitter {
         panel.add_controller(motion);
         let dragging = gtk::DropControllerMotion::new();
         let weak = Rc::downgrade(self);
-        dragging.connect_enter(move |_, _, _| {
-            if let Some(splitter) = weak.upgrade() {
+        let peek_at = move |controller: &gtk::DropControllerMotion, x: f64| {
+            if let (Some(splitter), Some(panel)) = (weak.upgrade(), controller.widget())
+                && away_from_divider(&panel, x)
+            {
                 splitter.peek(side);
             }
-        });
+        };
+        let at_enter = peek_at.clone();
+        dragging.connect_enter(move |controller, x, _| at_enter(controller, x));
+        dragging.connect_motion(move |controller, x, _| peek_at(controller, x));
         let weak = Rc::downgrade(self);
         dragging.connect_leave(move |_| {
             if let Some(splitter) = weak.upgrade() {
@@ -209,7 +229,12 @@ impl Splitter {
         panel.add_controller(dragging);
     }
 
+    /// Shows the panel `side` for a while (once; again only after the
+    /// mouse left it).
     fn peek(&self, side: usize) {
+        if self.peeked.get() == Some(side) {
+            return;
+        }
         if side == self.shown.get() || self.peek_spent.get()[side] || self.grab.get().is_some() {
             return;
         }
