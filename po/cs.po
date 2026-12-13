@@ -3823,6 +3823,27 @@ msgstr ""
 "Očekávaný: {expected}\n"
 "Spočtený: {actual}"
 
+#: crates/dc-gui/src/space_view.rs
+#, rust-format
+msgid "Mapping: {count} file, {size}"
+msgid_plural "Mapping: {count} files, {size}"
+msgstr[0] "Mapuji: {count} soubor, {size}"
+msgstr[1] "Mapuji: {count} soubory, {size}"
+msgstr[2] "Mapuji: {count} souborů, {size}"
+
+#: crates/dc-gui/src/space_view.rs
+#, rust-format
+msgid "{size} so far..."
+msgstr "zatím {size}..."
+
+#: crates/dc-gui/src/space_view.rs
+#, rust-format
+msgid "{count} small item"
+msgid_plural "{count} small items"
+msgstr[0] "{count} malá položka"
+msgstr[1] "{count} malé položky"
+msgstr[2] "{count} malých položek"
+
 #: crates/dc-gui/src/quick_view.rs
 #, rust-format
 msgid "Checksum file, {size}"

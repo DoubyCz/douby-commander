@@ -26,6 +26,8 @@ gtk = { package = "gtk4", version = "0.11.5", features = ["v4_16"] }
 # writes its errors to its own terminal (`printerr_literal`).
 gio = { version = "0.22.10", features = ["v2_80"] }
 glib-unix = "0.22.8"
+# Text on the map of a directory's space in the quick view, drawn with cairo.
+pangocairo = "0.22.9"
 # Music in the quick view: playing, tags and the spectrum of what plays,
 # through the system's GStreamer (which GTK's own player uses too).
 gst = { package = "gstreamer", version = "0.25" }

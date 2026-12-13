@@ -33,6 +33,7 @@ use gtk::{gio, glib};
 use vte4::prelude::*;
 
 use crate::checksum_view::ChecksumView;
+use crate::space_view::SpaceView;
 use crate::document_view::{self, DocumentView};
 use crate::launch;
 use crate::music_view::MusicView;
@@ -89,6 +90,8 @@ pub struct QuickView {
     info: InfoPage,
     /// A checksum file: the check of its files, in place of its text.
     checksum: Rc<ChecksumView>,
+    /// A directory: what it is, then the map of its space.
+    space: Rc<SpaceView>,
     /// Stops the programs asked about the file shown.
     details_cancel: RefCell<Arc<AtomicBool>>,
     status: gtk::Label,
@@ -140,6 +143,8 @@ impl QuickView {
 
         let checksum = ChecksumView::new();
         pages.add_named(checksum.widget(), Some("checksum"));
+        let space = SpaceView::new();
+        pages.add_named(space.widget(), Some("space"));
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.add_css_class("dc-panel");
@@ -162,6 +167,7 @@ impl QuickView {
             document,
             info,
             checksum,
+            space,
             details_cancel: RefCell::default(),
             status,
             shown: RefCell::default(),
@@ -205,7 +211,11 @@ impl QuickView {
         self.shown.borrow_mut().clone_from(&subject);
         match subject {
             None => self.show_info("", "", "", None),
-            Some(Subject::Directory(path)) => self.show_info("folder", &file_name(&path), &gettext("Folder"), None),
+            Some(Subject::Directory(path)) => {
+                self.space.show(&path);
+                self.pages.set_visible_child_name("space");
+                self.status.set_text(&gettext("Folder"));
+            }
             Some(Subject::InArchive(path)) => {
                 let (content_type, _) = gio::content_type_guess(Some(&path), None);
                 self.show_info(
@@ -250,6 +260,8 @@ impl QuickView {
         if let Some(text) = self.text.borrow().as_ref() {
             text.release();
         }
+        // The scan stopped (`next_generation`), the maps kept go too.
+        self.space.forget();
         self.shown.replace(None);
     }
 
@@ -259,6 +271,7 @@ impl QuickView {
         self.details_cancel.borrow().store(true, Ordering::Relaxed);
         self.document.clear();
         self.checksum.clear();
+        self.space.clear();
     }
 
     /// Finds out in a worker thread what the file is, then shows it.

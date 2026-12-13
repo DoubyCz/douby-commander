@@ -20,6 +20,7 @@ pub mod properties;
 pub mod quick_search;
 mod sort;
 pub mod source_bookmarks;
+pub mod space;
 pub mod startup;
 pub mod stored_settings;
 

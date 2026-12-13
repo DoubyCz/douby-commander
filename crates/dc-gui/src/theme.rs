@@ -249,6 +249,11 @@ menubar > item:focus-visible {
 .dc-checksum-row { padding: 2px 4px; }
 .dc-checksum-bad { color: var(--error-bg-color); font-weight: bold; }
 .dc-checksum-summary { font-weight: bold; }
+/* The map of a directory's space in the quick view (`space_view.rs`): it
+   draws in the accent (its color), the names in the text's. */
+.dc-space { padding: 12px; }
+.dc-space-title { font-weight: bold; }
+.dc-space-map { color: var(--accent-bg-color); }
 /* A page of a document in the quick view, on its own sheet. */
 .dc-page { background: white; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
 /* The queue of add-ons above the function keys: a strip in the accent. */

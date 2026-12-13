@@ -22,6 +22,7 @@ glib-unix.workspace = true
 gst.workspace = true
 gtk.workspace = true
 jiff.workspace = true
+pangocairo.workspace = true
 tempfile.workspace = true
 vte4.workspace = true
 
