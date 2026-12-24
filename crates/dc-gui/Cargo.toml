@@ -72,6 +72,9 @@ gstreamer1-plugins-good = ">= 1.20"
 adwaita-icon-theme = "*"
 glibc = ">= 2.41"
 glib2 = ">= 2.80"
+# Downloading what a web browser drops; by the library, so that
+# libcurl-minimal serves too.
+"libcurl.so.4()(64bit)" = "*"
 
 [package.metadata.generate-rpm.recommends]
 neovim = "*"
