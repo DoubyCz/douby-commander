@@ -37,6 +37,7 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], book
     let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
     let (opener, files) = Opener::new(commander, side, panel.widget());
+    commander.set_opener(side, Rc::clone(&opener));
     let drive_bar = DriveBar::new(&opener, drives);
     let header = header(commander, side, &opener, drives);
     let (tabs, tab_label) = tabs();

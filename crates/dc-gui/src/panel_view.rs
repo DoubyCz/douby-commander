@@ -2056,6 +2056,12 @@ impl PanelView {
         self.show_path_line();
     }
 
+    /// The user's words of the source bookmarks for when `path` cannot be
+    /// opened, if any.
+    pub fn unavailable_words(&self, path: &Path) -> Option<String> {
+        self.bookmarks.borrow().as_ref()?.unavailable_for(path, &glib::home_dir(), |name| std::env::var_os(name))
+    }
+
     fn show_path_line(&self) {
         let panel = self.panel.borrow();
         let path = panel.path();

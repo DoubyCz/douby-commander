@@ -19,6 +19,7 @@ use dc_ops::{
     DeleteMode, DeleteOperation, Destination, DownloadOperation, ExtractOperation, QueueId, SetAttributesOperation, TransferMode, TransferOperation,
     TransferOptions,
 };
+use dc_vfs::mounts;
 use dc_vfs::{FileSource, LocalFs};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
@@ -29,6 +30,7 @@ use crate::find_files::{self, FindWindow};
 use crate::function_bar::{FunctionBar, Held};
 use crate::incoming::Incoming;
 use crate::launch::{self, LaunchError};
+use crate::opener::Opener;
 use crate::operations::{OperationsUi, QueueMemory};
 use crate::panel_view::{DropMode, PanelView, ViewMode, not_in_archives};
 use crate::quick_view::{PanelRequest, QuickView};
@@ -48,6 +50,9 @@ pub struct Commander {
     /// Set by the window once the panels are laid out.
     splitter: OnceCell<Rc<Splitter>>,
     function_bar: OnceCell<Rc<FunctionBar>>,
+    /// Per panel what opens sources in it with a loader (the drive bar);
+    /// at start the directories on mounts that may not answer.
+    openers: RefCell<[Option<Rc<Opener>>; 2]>,
     /// F3 lit while the quick view is open.
     quick_view_held: RefCell<Option<Held>>,
     quick_view: Rc<QuickView>,
@@ -111,6 +116,7 @@ impl Commander {
             addons,
             splitter: OnceCell::new(),
             function_bar: OnceCell::new(),
+            openers: RefCell::default(),
             quick_view_held: RefCell::default(),
             quick_view_side: Cell::new(None),
             covers: OnceCell::new(),
@@ -152,6 +158,10 @@ impl Commander {
 
     pub fn set_function_bar(&self, bar: Rc<FunctionBar>) {
         let _ = self.function_bar.set(bar);
+    }
+
+    pub fn set_opener(&self, side: usize, opener: Rc<Opener>) {
+        self.openers.borrow_mut()[side] = Some(opener);
     }
 
     /// The function key button of `command` lit until the result is
@@ -837,7 +847,7 @@ impl Commander {
     /// The command line (at start, or given to the running application):
     /// the panel `-P` names becomes active, `-L` and `-R` and a path alone
     /// (for the active panel) are shown.
-    pub fn apply_startup(&self, startup: &Startup<PathBuf>) {
+    pub fn apply_startup(self: &Rc<Self>, startup: &Startup<PathBuf>) {
         if let Some(side) = startup.active {
             self.set_active(side.index());
         }
@@ -852,10 +862,29 @@ impl Commander {
         self.active().focus();
     }
 
-    /// `path` of the command line in the panel at `side`: a file in its
-    /// directory with the cursor on it, a path that does not exist as far
-    /// as it does.
-    fn show_at_start(&self, side: usize, path: &Path) {
+    /// `path` saved or of the command line in the panel at `side`, tried
+    /// in a thread first, the window showing meanwhile when it takes its
+    /// time (see [`Opener::restore`]): finding out what the path is touches
+    /// it and each directory above it, each waiting for a disk spinning up
+    /// or a mount (Jirka 24. 12. 2026).
+    fn show_at_start(self: &Rc<Self>, side: usize, path: &Path) {
+        let opener = self.openers.borrow()[side].clone();
+        if let Some(opener) = opener {
+            let unavailable = self.panels[side].unavailable_words(path).map(Rc::from);
+            let (commander, shown) = (Rc::downgrade(self), path.to_owned());
+            opener.restore(path, mounts::unsteady_mount_of(path), unavailable, move || {
+                if let Some(commander) = commander.upgrade() {
+                    commander.show_place(side, &shown);
+                }
+            });
+        } else {
+            self.show_place(side, path);
+        }
+    }
+
+    /// `path` in the panel at `side`: a file in its directory with the
+    /// cursor on it, a path that does not exist as far as it does.
+    fn show_place(&self, side: usize, path: &Path) {
         let panel = &self.panels[side];
         panel.end_path_edit(false);
         if panel.is_archive_path(path) {

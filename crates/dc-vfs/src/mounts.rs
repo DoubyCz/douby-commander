@@ -60,6 +60,32 @@ pub fn is_mount_point(path: &Path) -> bool {
     mounted_at(&fs::read_to_string("/proc/self/mounts").unwrap_or_default(), path)
 }
 
+/// The mount point holding `path` when it is one that may not answer: a
+/// network file system, FUSE (sshfs, rclone, ...) or an automount not
+/// mounted yet (its first use mounts it, and waits for the network).
+/// Reads only the table of mounts: it never touches `path`.
+#[must_use]
+pub fn unsteady_mount_of(path: &Path) -> Option<PathBuf> {
+    unsteady_in(&fs::read_to_string("/proc/self/mounts").unwrap_or_default(), path)
+}
+
+fn unsteady_in(table: &str, path: &Path) -> Option<PathBuf> {
+    // The deepest mount holding `path`; of several at one place the last,
+    // mounted over the others (a share over its automount).
+    let mut holder: Option<(PathBuf, String)> = None;
+    for line in table.lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(_), Some(dir), Some(fs_type)) = (fields.next(), fields.next(), fields.next()) else { continue };
+        let dir = PathBuf::from(unescape(dir));
+        if path.starts_with(&dir) && holder.as_ref().is_none_or(|(known, _)| dir.components().count() >= known.components().count()) {
+            holder = Some((dir, fs_type.to_owned()));
+        }
+    }
+    let (dir, fs_type) = holder?;
+    let network = ["autofs", "cifs", "smb3", "smbfs", "nfs", "nfs4", "ncpfs", "9p", "ceph", "afs", "davfs"].contains(&fs_type.as_str());
+    (network || fs_type.starts_with("fuse.") || fs_type == "fuse").then_some(dir)
+}
+
 fn mounted_at(table: &str, path: &Path) -> bool {
     table.lines().filter_map(|line| line.split_whitespace().nth(1)).any(|dir| Path::new(&unescape(dir)) == path)
 }
@@ -256,5 +282,25 @@ portal /run/user/1000/doc fuse.portal rw 0 0
         assert!(mounted_at(SAMPLE, Path::new("/proc")));
         assert!(!mounted_at(SAMPLE, Path::new("/run/media/jirka")));
         assert!(!mounted_at(SAMPLE, Path::new("/run/media/jirka/USB")));
+    }
+
+    #[test]
+    fn unsteady_mounts_by_the_table() {
+        let table = "\
+/dev/mapper/root / btrfs rw 0 0
+systemd-1 /mnt/pc1_d autofs rw,fd=1 0 0
+systemd-1 /mnt/pc1_home autofs rw,fd=2 0 0
+//pc1/home /mnt/pc1_home cifs rw 0 0
+douby@rpi:/x /mnt/rpi fuse.sshfs rw 0 0
+/dev/sdb1 /mnt/rpi/usb ext4 rw 0 0
+";
+        let unsteady = |path: &str| unsteady_in(table, Path::new(path));
+        assert_eq!(unsteady("/mnt/pc1_d/_Aleš/Obrazy"), Some(PathBuf::from("/mnt/pc1_d")));
+        assert_eq!(unsteady("/mnt/pc1_d"), Some(PathBuf::from("/mnt/pc1_d")));
+        assert_eq!(unsteady("/mnt/pc1_home/x"), Some(PathBuf::from("/mnt/pc1_home")));
+        assert_eq!(unsteady("/mnt/rpi/a"), Some(PathBuf::from("/mnt/rpi")));
+        assert_eq!(unsteady("/mnt/rpi/usb/a"), None);
+        assert_eq!(unsteady("/mnt/pc1_dx"), None);
+        assert_eq!(unsteady("/home/u"), None);
     }
 }

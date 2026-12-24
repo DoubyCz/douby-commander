@@ -285,6 +285,42 @@ impl SourceBookmarks {
         }
     }
 
+    /// The user's words for when `path` cannot be opened: of the bookmark
+    /// leading the deepest into it (on a tie the one nearer the bar), its
+    /// own or inherited from the bookmarks above it. `None` outside all
+    /// or without words.
+    #[must_use]
+    pub fn unavailable_for(&self, path: &Path, home: &Path, var: impl Fn(&str) -> Option<OsString>) -> Option<String> {
+        fn visit<'a>(
+            bookmark: &'a Bookmark,
+            inherited: Option<&'a str>,
+            level: usize,
+            look: &mut impl FnMut(&'a Bookmark, Option<&'a str>, usize),
+        ) {
+            let words = bookmark.unavailable_or(inherited);
+            look(bookmark, words, level);
+            for child in &bookmark.children {
+                visit(child, words, level + 1, look);
+            }
+        }
+        // (directory depth, how near the bar, words)
+        let mut best: Option<(usize, std::cmp::Reverse<usize>, Option<&str>)> = None;
+        let mut look = |bookmark: &Bookmark, words, level| {
+            let Some(dir) = local_dir(bookmark, home, &var) else { return };
+            if !path.starts_with(&dir) {
+                return;
+            }
+            let rank = (dir.components().count(), std::cmp::Reverse(level));
+            if best.as_ref().is_none_or(|(depth, near, _)| rank > (*depth, *near)) {
+                best = Some((rank.0, rank.1, words));
+            }
+        };
+        for bookmark in &self.list {
+            visit(bookmark, None, 0, &mut look);
+        }
+        best?.2.map(str::to_owned)
+    }
+
     /// The bookmarks in `path`, none when there is no such file.
     ///
     /// # Errors
@@ -556,6 +592,38 @@ path = "sftp://pc1/"
         assert_eq!(named("/mnt/pc1_home").as_deref(), Some("Soubory PC1"));
         assert_eq!(named("/mnt"), None);
         assert_eq!(named("/usr/lib"), None);
+    }
+
+    #[test]
+    fn words_for_a_path_from_the_deepest_bookmark_or_above_it() {
+        let bookmarks = SourceBookmarks::parse(
+            r#"
+[[bookmark]]
+name = "Soubory PC1"
+path = "/mnt/pc1_home"
+unavailable = "PC1 je vypnutý."
+
+[[bookmark.bookmark]]
+name = "Disk D"
+path = "/mnt/pc1_d"
+
+[[bookmark.bookmark]]
+name = "USB"
+path = "/mnt/pc1_home/usb"
+unavailable = "USB chybí."
+
+[[bookmark]]
+name = "Doma"
+path = "~"
+"#,
+        )
+        .unwrap();
+        let words = |path: &str| bookmarks.unavailable_for(Path::new(path), Path::new("/home/u"), |_| None);
+        assert_eq!(words("/mnt/pc1_d/_Aleš/Obrazy").as_deref(), Some("PC1 je vypnutý."));
+        assert_eq!(words("/mnt/pc1_home/usb/x").as_deref(), Some("USB chybí."));
+        assert_eq!(words("/mnt/pc1_home/x").as_deref(), Some("PC1 je vypnutý."));
+        assert_eq!(words("/home/u/x"), None);
+        assert_eq!(words("/mnt"), None);
     }
 
     #[test]

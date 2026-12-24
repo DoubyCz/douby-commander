@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-24 09:20+0100\n"
+"POT-Creation-Date: 2026-12-24 12:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -672,7 +672,7 @@ msgstr ""
 msgid "Source bookmarks in {path} cannot be used"
 msgstr ""
 
-#: crates/dc-core/src/source_bookmarks.rs:319
+#: crates/dc-core/src/source_bookmarks.rs:355
 #, rust-format
 msgid ""
 "Source bookmarks of Douby Commander, converted from {file}.\n"
@@ -784,7 +784,7 @@ msgid ""
 "Password for sudo:"
 msgstr ""
 
-#: crates/dc-gui/src/addons.rs:328 crates/dc-gui/src/opener.rs:248
+#: crates/dc-gui/src/addons.rs:328 crates/dc-gui/src/opener.rs:280
 msgid "Wrong password, try again."
 msgstr ""
 
@@ -793,7 +793,7 @@ msgid "Administrator password"
 msgstr ""
 
 #: crates/dc-gui/src/addons.rs:427 crates/dc-gui/src/find_files/mod.rs:130
-#: crates/dc-gui/src/multi_rename.rs:271 crates/dc-gui/src/opener.rs:92
+#: crates/dc-gui/src/multi_rename.rs:271 crates/dc-gui/src/opener.rs:101
 #: crates/dc-gui/src/properties/mod.rs:207
 msgctxt "button"
 msgid "_Close"
@@ -848,77 +848,77 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:262
+#: crates/dc-gui/src/commander.rs:272
 msgid ""
 "No terminal found. Install xdg-terminal-exec or set the TERMINAL variable."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:265
+#: crates/dc-gui/src/commander.rs:275
 msgid "Cannot run the terminal"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:330
+#: crates/dc-gui/src/commander.rs:340
 #, rust-format
 msgid "Cannot save the settings: {path}"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:464
+#: crates/dc-gui/src/commander.rs:474
 msgid "This does not work in a list of items found by a search."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:692 crates/dc-gui/src/multi_rename.rs:555
+#: crates/dc-gui/src/commander.rs:702 crates/dc-gui/src/multi_rename.rs:555
 #: crates/dc-gui/src/panel_view.rs:652
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:812 crates/dc-gui/src/panel_view.rs:830
+#: crates/dc-gui/src/commander.rs:822 crates/dc-gui/src/panel_view.rs:830
 #, rust-format
 msgid "{path} is not a directory."
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:1057
+#: crates/dc-gui/src/commander.rs:1086
 #, rust-format
 msgid "Delete selected \"{name}\" into trash can?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:1059
+#: crates/dc-gui/src/commander.rs:1088
 #, rust-format
 msgid "Delete selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:1067
+#: crates/dc-gui/src/commander.rs:1096
 #, rust-format
 msgid "Delete {count} selected file/directory into trash can?"
 msgid_plural "Delete {count} selected files/directories into trash can?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:1072
+#: crates/dc-gui/src/commander.rs:1101
 #, rust-format
 msgid "Delete {count} selected file/directory?"
 msgid_plural "Delete {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:1114
+#: crates/dc-gui/src/commander.rs:1143
 #, rust-format
 msgid "Copy selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:1114
+#: crates/dc-gui/src/commander.rs:1143
 #, rust-format
 msgid "Rename/move selected \"{name}\"?"
 msgstr ""
 
-#: crates/dc-gui/src/commander.rs:1120
+#: crates/dc-gui/src/commander.rs:1149
 #, rust-format
 msgid "Copy {count} selected file/directory?"
 msgid_plural "Copy {count} selected files/directories?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/commander.rs:1123
+#: crates/dc-gui/src/commander.rs:1152
 #, rust-format
 msgid "Rename/move {count} selected file/directory?"
 msgid_plural "Rename/move {count} selected files/directories?"
@@ -1092,7 +1092,7 @@ msgctxt "context menu"
 msgid "Open With"
 msgstr ""
 
-#: crates/dc-gui/src/context_menu.rs:350 crates/dc-gui/src/panel_view.rs:2308
+#: crates/dc-gui/src/context_menu.rs:350 crates/dc-gui/src/panel_view.rs:2314
 #, rust-format
 msgid "Cannot open {path}"
 msgstr ""
@@ -1304,7 +1304,8 @@ msgctxt "button"
 msgid "_OK"
 msgstr ""
 
-#: crates/dc-gui/src/dialogs.rs:687 crates/dc-ops/src/operation.rs:92
+#: crates/dc-gui/src/dialogs.rs:687 crates/dc-gui/src/opener.rs:102
+#: crates/dc-ops/src/operation.rs:92
 msgctxt "button"
 msgid "_Cancel"
 msgstr ""
@@ -2700,69 +2701,73 @@ msgstr ""
 msgid "Track {number}"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:90
+#: crates/dc-gui/src/opener.rs:99
 msgctxt "button"
 msgid "_Try Again"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:158 crates/dc-gui/src/opener.rs:197
-#: crates/dc-gui/src/opener.rs:237 crates/dc-gui/src/opener.rs:321
+#: crates/dc-gui/src/opener.rs:190 crates/dc-gui/src/opener.rs:229
+#: crates/dc-gui/src/opener.rs:269 crates/dc-gui/src/opener.rs:353
+#: crates/dc-gui/src/opener.rs:407
 #, rust-format
 msgid "Cannot open {place}"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:159
+#: crates/dc-gui/src/opener.rs:191
 msgid "The system gives it no local path; it needs gvfs and its gvfsd-fuse."
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:200
+#: crates/dc-gui/src/opener.rs:232
 #, rust-format
 msgid "Unlocking {path}…"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:224 crates/dc-gui/src/opener.rs:331
-#: crates/dc-vfs/src/gocryptfs.rs:99
+#: crates/dc-gui/src/opener.rs:256 crates/dc-vfs/src/gocryptfs.rs:99
 #, rust-format
 msgid "{path} did not answer in time."
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:246
+#: crates/dc-gui/src/opener.rs:278
 #, rust-format
 msgid "The password in {path} is wrong."
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:256
+#: crates/dc-gui/src/opener.rs:288
 msgid "gocryptfs is not installed."
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:257
+#: crates/dc-gui/src/opener.rs:289
 msgid "Install it from the strip at the bottom of the window."
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:262 crates/dc-gui/src/opener.rs:333
+#: crates/dc-gui/src/opener.rs:294 crates/dc-gui/src/opener.rs:406
 msgid "The location is not available at the moment."
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:275
+#: crates/dc-gui/src/opener.rs:307
 #, rust-format
 msgid "Password of the encrypted folder {name}:"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:277
+#: crates/dc-gui/src/opener.rs:309
 msgid "Encrypted folder"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:305
+#: crates/dc-gui/src/opener.rs:337
 #, rust-format
 msgid "Opening {path}…"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:386
+#: crates/dc-gui/src/opener.rs:457 crates/dc-gui/src/opener.rs:525
 msgid "Still trying, the location seems to be inactive…"
 msgstr ""
 
-#: crates/dc-gui/src/opener.rs:388
+#: crates/dc-gui/src/opener.rs:459 crates/dc-gui/src/opener.rs:527
 msgid "It is taking longer than usual…"
+msgstr ""
+
+#: crates/dc-gui/src/opener.rs:467
+msgid "Trying to connect to the last folders…"
 msgstr ""
 
 #: crates/dc-gui/src/operations.rs:241
@@ -2779,65 +2784,65 @@ msgid ""
 "{operation} - {percent}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:71
+#: crates/dc-gui/src/panel_column.rs:72
 msgid "Search result"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:228
+#: crates/dc-gui/src/panel_column.rs:229
 msgctxt "source bookmark"
 msgid "All"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:283
+#: crates/dc-gui/src/panel_column.rs:284
 #, rust-format
 msgid "{path} (encrypted folder {encrypted})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:350
+#: crates/dc-gui/src/panel_column.rs:351
 #, rust-format
 msgctxt "drive tooltip"
 msgid "{path} ({type})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:384
+#: crates/dc-gui/src/panel_column.rs:385
 #, rust-format
 msgid "{free} free"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:386
+#: crates/dc-gui/src/panel_column.rs:387
 #, rust-format
 msgid "{free} of {total} free"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:416
+#: crates/dc-gui/src/panel_column.rs:417
 msgid "Open drive list"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:426
+#: crates/dc-gui/src/panel_column.rs:427
 msgid "Show current directory of the right panel in the left panel"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:428
+#: crates/dc-gui/src/panel_column.rs:429
 msgid "Show current directory of the left panel in the right panel"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:431
+#: crates/dc-gui/src/panel_column.rs:432
 msgid "Directory Hotlist"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:432
+#: crates/dc-gui/src/panel_column.rs:433
 msgid "Go to root directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:433
+#: crates/dc-gui/src/panel_column.rs:434
 msgid "Go to parent directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:434
+#: crates/dc-gui/src/panel_column.rs:435
 msgid "Go to home directory"
 msgstr ""
 
-#: crates/dc-gui/src/panel_column.rs:451 crates/dc-gui/src/toolbar.rs:79
+#: crates/dc-gui/src/panel_column.rs:452 crates/dc-gui/src/toolbar.rs:79
 #, rust-format
 msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"
@@ -2891,17 +2896,17 @@ msgstr ""
 msgid "Reading the archive…"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2067
+#: crates/dc-gui/src/panel_view.rs:2073
 #, rust-format
 msgid "Search result: {path}"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2255
+#: crates/dc-gui/src/panel_view.rs:2261
 #, rust-format
 msgid "(SEARCH: {text})"
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2659
+#: crates/dc-gui/src/panel_view.rs:2665
 #: crates/dc-gui/src/properties/general.rs:31
 #, rust-format
 msgid "{count} file"
@@ -2909,14 +2914,14 @@ msgid_plural "{count} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/panel_view.rs:2660
+#: crates/dc-gui/src/panel_view.rs:2666
 #, rust-format
 msgid "{count} folder"
 msgid_plural "{count} folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/panel_view.rs:2663
+#: crates/dc-gui/src/panel_view.rs:2669
 #, rust-format
 msgctxt "dragged items"
 msgid "{count} file/folder"
@@ -2924,12 +2929,12 @@ msgid_plural "{count} files/folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/dc-gui/src/panel_view.rs:2818
+#: crates/dc-gui/src/panel_view.rs:2824
 #, rust-format
 msgid "You may not create directories in {path}."
 msgstr ""
 
-#: crates/dc-gui/src/panel_view.rs:2824
+#: crates/dc-gui/src/panel_view.rs:2830
 msgid "Archives can only be browsed so far."
 msgstr ""
 
