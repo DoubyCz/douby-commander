@@ -209,7 +209,7 @@ dependencies = [
 
 [[package]]
 name = "dc-core"
-version = "0.0.45"
+version = "0.0.46"
 dependencies = [
  "blake3",
  "dc-i18n",
@@ -231,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "dc-gui"
-version = "0.0.45"
+version = "0.0.46"
 dependencies = [
  "dc-core",
  "dc-i18n",
@@ -251,14 +251,14 @@ dependencies = [
 
 [[package]]
 name = "dc-i18n"
-version = "0.0.45"
+version = "0.0.46"
 dependencies = [
  "gettext-rs",
 ]
 
 [[package]]
 name = "dc-ops"
-version = "0.0.45"
+version = "0.0.46"
 dependencies = [
  "curl",
  "dc-core",
@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "dc-vfs"
-version = "0.0.45"
+version = "0.0.46"
 dependencies = [
  "compress-tools",
  "dc-i18n",
