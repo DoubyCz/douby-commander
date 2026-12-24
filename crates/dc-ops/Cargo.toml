@@ -7,6 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+curl.workspace = true
 dc-core.workspace = true
 dc-i18n.workspace = true
 dc-vfs.workspace = true

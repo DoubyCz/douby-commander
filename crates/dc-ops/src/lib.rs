@@ -13,6 +13,7 @@
 
 mod attributes;
 mod delete;
+mod download;
 mod extract;
 mod manager;
 mod operation;
@@ -22,6 +23,7 @@ mod transfer;
 
 pub use attributes::{AttributeChanges, SetAttributesOperation};
 pub use delete::{DeleteMode, DeleteOperation};
+pub use download::{DownloadOperation, DownloadSource, name_from_url};
 pub use extract::ExtractOperation;
 pub use target::{Destination, apply_mask};
 pub use transfer::{DirectoryExists, FileExists, FollowLinks, PropertyError, TransferMode, TransferOperation, TransferOptions};

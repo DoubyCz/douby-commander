@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: doubycmd\n"
 "Report-Msgid-Bugs-To: douby@douby.cz\n"
-"POT-Creation-Date: 2026-12-12 11:22+0100\n"
+"POT-Creation-Date: 2026-12-24 09:20+0100\n"
 "PO-Revision-Date: 2026-10-19 18:45+0200\n"
 "Last-Translator: Jiří Doubravský <douby@douby.cz>\n"
 "Language-Team: Czech\n"
@@ -70,12 +70,12 @@ msgstr "ukázka písem"
 msgid "encrypted folders of gocryptfs unlocked from the bar above a panel"
 msgstr "šifrované složky gocryptfs odemykané z lišty nad panelem"
 
-#: crates/dc-core/src/command.rs:345
+#: crates/dc-core/src/command.rs:355
 #, rust-format
 msgid "Unknown command {command}"
 msgstr "Neznámý příkaz {command}"
 
-#: crates/dc-core/src/command.rs:347
+#: crates/dc-core/src/command.rs:357
 #, rust-format
 msgid "Command {command} does not accept parameter {param}"
 msgstr "Příkaz {command} nepřijímá parametr {param}"
@@ -601,7 +601,7 @@ msgstr "Vydavatel"
 
 #: crates/dc-core/src/preview/tools.rs:174
 #: crates/dc-gui/src/find_files/results.rs:105
-#: crates/dc-gui/src/multi_rename.rs:338 crates/dc-gui/src/panel_view.rs:45
+#: crates/dc-gui/src/multi_rename.rs:338 crates/dc-gui/src/panel_view.rs:46
 msgid "Date"
 msgstr "Datum"
 
@@ -706,12 +706,12 @@ msgstr ""
 "s \"/\" na začátku přípojný bod, jinak jméno na tlačítku;\n"
 "\"*\" = cokoliv (i přes \"/\"), \"?\" = jeden znak."
 
-#: crates/dc-core/src/startup.rs:69
+#: crates/dc-core/src/startup.rs:86
 #, rust-format
 msgid "Active panel must be L (left) or R (right), not {value}."
 msgstr "Aktivní panel musí být L (levý) nebo R (pravý), ne {value}."
 
-#: crates/dc-core/src/startup.rs:73
+#: crates/dc-core/src/startup.rs:90
 #, rust-format
 msgid "At most two paths (left and right panel), not {count}."
 msgstr "Nejvýš dvě cesty (levý a pravý panel), ne {count}."
@@ -882,48 +882,48 @@ msgstr "Tyto doplňky tu už nenabízet"
 msgid "Hide"
 msgstr "Skrýt"
 
-#: crates/dc-gui/src/commander.rs:133
-#, rust-format
-msgid "Cannot save the settings: {path}"
-msgstr "Nastavení nelze uložit: {path}"
-
-#: crates/dc-gui/src/commander.rs:235
+#: crates/dc-gui/src/commander.rs:262
 msgid ""
 "No terminal found. Install xdg-terminal-exec or set the TERMINAL variable."
 msgstr ""
 "Nenalezen žádný terminál. Nainstalujte xdg-terminal-exec nebo nastavte "
 "proměnnou TERMINAL."
 
-#: crates/dc-gui/src/commander.rs:238
+#: crates/dc-gui/src/commander.rs:265
 msgid "Cannot run the terminal"
 msgstr "Nelze spustit terminál"
 
-#: crates/dc-gui/src/commander.rs:401
+#: crates/dc-gui/src/commander.rs:330
+#, rust-format
+msgid "Cannot save the settings: {path}"
+msgstr "Nastavení nelze uložit: {path}"
+
+#: crates/dc-gui/src/commander.rs:464
 msgid "This does not work in a list of items found by a search."
 msgstr "V seznamu položek nalezených hledáním tohle nejde."
 
-#: crates/dc-gui/src/commander.rs:590 crates/dc-gui/src/multi_rename.rs:555
-#: crates/dc-gui/src/panel_view.rs:621
+#: crates/dc-gui/src/commander.rs:692 crates/dc-gui/src/multi_rename.rs:555
+#: crates/dc-gui/src/panel_view.rs:652
 #, rust-format
 msgid "Invalid file name: {name}"
 msgstr "Neplatný název souboru: {name}"
 
-#: crates/dc-gui/src/commander.rs:707 crates/dc-gui/src/panel_view.rs:799
+#: crates/dc-gui/src/commander.rs:812 crates/dc-gui/src/panel_view.rs:830
 #, rust-format
 msgid "{path} is not a directory."
 msgstr "{path} není složka."
 
-#: crates/dc-gui/src/commander.rs:928
+#: crates/dc-gui/src/commander.rs:1057
 #, rust-format
 msgid "Delete selected \"{name}\" into trash can?"
 msgstr "Opravdu přesunout \"{name}\" do koše?"
 
-#: crates/dc-gui/src/commander.rs:930
+#: crates/dc-gui/src/commander.rs:1059
 #, rust-format
 msgid "Delete selected \"{name}\"?"
 msgstr "Opravdu smazat \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:938
+#: crates/dc-gui/src/commander.rs:1067
 #, rust-format
 msgid "Delete {count} selected file/directory into trash can?"
 msgid_plural "Delete {count} selected files/directories into trash can?"
@@ -931,7 +931,7 @@ msgstr[0] "Opravdu přesunout {count} vybranou položku do koše?"
 msgstr[1] "Opravdu přesunout {count} vybrané položky do koše?"
 msgstr[2] "Opravdu přesunout {count} vybraných položek do koše?"
 
-#: crates/dc-gui/src/commander.rs:943
+#: crates/dc-gui/src/commander.rs:1072
 #, rust-format
 msgid "Delete {count} selected file/directory?"
 msgid_plural "Delete {count} selected files/directories?"
@@ -939,17 +939,17 @@ msgstr[0] "Opravdu smazat {count} vybranou položku?"
 msgstr[1] "Opravdu smazat {count} vybrané položky?"
 msgstr[2] "Opravdu smazat {count} vybraných položek?"
 
-#: crates/dc-gui/src/commander.rs:985
+#: crates/dc-gui/src/commander.rs:1114
 #, rust-format
 msgid "Copy selected \"{name}\"?"
 msgstr "Kopírovat \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:985
+#: crates/dc-gui/src/commander.rs:1114
 #, rust-format
 msgid "Rename/move selected \"{name}\"?"
 msgstr "Přejmenovat nebo přesunout \"{name}\"?"
 
-#: crates/dc-gui/src/commander.rs:991
+#: crates/dc-gui/src/commander.rs:1120
 #, rust-format
 msgid "Copy {count} selected file/directory?"
 msgid_plural "Copy {count} selected files/directories?"
@@ -957,7 +957,7 @@ msgstr[0] "Kopírovat {count} vybranou položku?"
 msgstr[1] "Kopírovat {count} vybrané položky?"
 msgstr[2] "Kopírovat {count} vybraných položek?"
 
-#: crates/dc-gui/src/commander.rs:994
+#: crates/dc-gui/src/commander.rs:1123
 #, rust-format
 msgid "Rename/move {count} selected file/directory?"
 msgid_plural "Rename/move {count} selected files/directories?"
@@ -1093,26 +1093,6 @@ msgctxt "drop menu"
 msgid "Cancel"
 msgstr "Zrušit"
 
-#: crates/dc-gui/src/panel_column.rs
-msgctxt "source bookmark"
-msgid "All"
-msgstr "Všechny"
-
-#: crates/dc-gui/src/panel_view.rs
-msgctxt "dragged items"
-msgid "{count} file/folder"
-msgid_plural "{count} files/folders"
-msgstr[0] "{count} soubor/složka"
-msgstr[1] "{count} soubory/složky"
-msgstr[2] "{count} souborů/složek"
-
-#: crates/dc-gui/src/panel_view.rs
-msgid "{count} folder"
-msgid_plural "{count} folders"
-msgstr[0] "{count} složka"
-msgstr[1] "{count} složky"
-msgstr[2] "{count} složek"
-
 #: crates/dc-gui/src/context_menu.rs:284
 msgctxt "context menu"
 msgid "Pack Here..."
@@ -1153,7 +1133,7 @@ msgctxt "context menu"
 msgid "Open With"
 msgstr "Otevřít v aplikaci"
 
-#: crates/dc-gui/src/context_menu.rs:350 crates/dc-gui/src/panel_view.rs:2192
+#: crates/dc-gui/src/context_menu.rs:350 crates/dc-gui/src/panel_view.rs:2308
 #, rust-format
 msgid "Cannot open {path}"
 msgstr "Nelze otevřít {path}"
@@ -1226,12 +1206,12 @@ msgstr "_Možnosti"
 msgid "A_dd To Queue #{number} ({key})"
 msgstr "Při_dat do fronty #{number} ({key})"
 
-#: crates/dc-gui/src/copy_dialog.rs:79 crates/dc-gui/src/progress_window.rs:275
+#: crates/dc-gui/src/copy_dialog.rs:79 crates/dc-gui/src/progress_window.rs:313
 msgctxt "button"
 msgid "_Start"
 msgstr "_Spustit"
 
-#: crates/dc-gui/src/copy_dialog.rs:141 crates/dc-gui/src/dialogs.rs:326
+#: crates/dc-gui/src/copy_dialog.rs:141 crates/dc-gui/src/dialogs.rs:369
 msgid "New queue"
 msgstr "Nová fronta"
 
@@ -1292,45 +1272,45 @@ msgstr "Vytvoření nové složky"
 msgid "_Input new directory name:"
 msgstr "_Název nové složky:"
 
-#: crates/dc-gui/src/dialogs.rs:159
+#: crates/dc-gui/src/dialogs.rs:202
 msgid "Select mask"
 msgstr "Označit skupinu"
 
-#: crates/dc-gui/src/dialogs.rs:159
+#: crates/dc-gui/src/dialogs.rs:202
 msgid "Unselect mask"
 msgstr "Odznačit skupinu"
 
-#: crates/dc-gui/src/dialogs.rs:163
+#: crates/dc-gui/src/dialogs.rs:206
 msgid "_Input mask:"
 msgstr "_Vstupní maska:"
 
-#: crates/dc-gui/src/dialogs.rs:192
+#: crates/dc-gui/src/dialogs.rs:235
 msgid "Previous masks"
 msgstr "Předchozí masky"
 
-#: crates/dc-gui/src/dialogs.rs:200
+#: crates/dc-gui/src/dialogs.rs:243
 msgid "_Case sensitive"
 msgstr "_Rozlišovat velikost písmen"
 
-#: crates/dc-gui/src/dialogs.rs:202
+#: crates/dc-gui/src/dialogs.rs:245
 msgid "Ignore _accents"
 msgstr "Ignorovat _diakritiku"
 
-#: crates/dc-gui/src/dialogs.rs:277
+#: crates/dc-gui/src/dialogs.rs:320
 #, rust-format
 msgid "A_dd To Queue #{number}"
 msgstr "Při_dat do fronty #{number}"
 
-#: crates/dc-gui/src/dialogs.rs:364
+#: crates/dc-gui/src/dialogs.rs:407
 msgid "Create directories"
 msgstr "Vytvoření složek"
 
-#: crates/dc-gui/src/dialogs.rs:367
+#: crates/dc-gui/src/dialogs.rs:410
 #, rust-format
 msgid "Directory {path} does not exist."
 msgstr "Složka {path} neexistuje."
 
-#: crates/dc-gui/src/dialogs.rs:372
+#: crates/dc-gui/src/dialogs.rs:415
 #, rust-format
 msgid "Create {count} directory and go there?"
 msgid_plural "Create {count} directories and go there?"
@@ -1338,35 +1318,35 @@ msgstr[0] "Vytvořit {count} složku a přejít do ní?"
 msgstr[1] "Vytvořit {count} složky a přejít do nich?"
 msgstr[2] "Vytvořit {count} složek a přejít do nich?"
 
-#: crates/dc-gui/src/dialogs.rs:384
+#: crates/dc-gui/src/dialogs.rs:427
 msgid "C_reate and go"
 msgstr "_Vytvořit a přejít"
 
-#: crates/dc-gui/src/dialogs.rs:470
+#: crates/dc-gui/src/dialogs.rs:513
 msgid "new"
 msgstr "nová"
 
-#: crates/dc-gui/src/dialogs.rs:495 crates/dc-ops/src/operation.rs:86
+#: crates/dc-gui/src/dialogs.rs:538 crates/dc-ops/src/operation.rs:86
 msgctxt "button"
 msgid "_No"
 msgstr "_Ne"
 
-#: crates/dc-gui/src/dialogs.rs:495 crates/dc-ops/src/operation.rs:85
+#: crates/dc-gui/src/dialogs.rs:538 crates/dc-ops/src/operation.rs:85
 msgctxt "button"
 msgid "_Yes"
 msgstr "_Ano"
 
-#: crates/dc-gui/src/dialogs.rs:593
+#: crates/dc-gui/src/dialogs.rs:636
 msgctxt "button"
 msgid "Ot_her"
 msgstr "_Další"
 
-#: crates/dc-gui/src/dialogs.rs:640
+#: crates/dc-gui/src/dialogs.rs:683
 msgctxt "button"
 msgid "_OK"
 msgstr "_OK"
 
-#: crates/dc-gui/src/dialogs.rs:644 crates/dc-ops/src/operation.rs:92
+#: crates/dc-gui/src/dialogs.rs:687 crates/dc-ops/src/operation.rs:92
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Zrušit"
@@ -1466,7 +1446,7 @@ msgstr "Změněno"
 
 #: crates/dc-gui/src/find_files/advanced.rs:131
 #: crates/dc-gui/src/find_files/results.rs:104
-#: crates/dc-gui/src/panel_view.rs:44
+#: crates/dc-gui/src/panel_view.rs:45
 msgid "Size"
 msgstr "Velikost"
 
@@ -1585,7 +1565,7 @@ msgstr "Skupina"
 
 #: crates/dc-gui/src/find_files/results.rs:102
 #: crates/dc-gui/src/multi_rename.rs:298 crates/dc-gui/src/multi_rename.rs:309
-#: crates/dc-gui/src/panel_view.rs:42
+#: crates/dc-gui/src/panel_view.rs:43
 msgid "Name"
 msgstr "Název"
 
@@ -1813,42 +1793,42 @@ msgstr "Soubory"
 msgid "Find in contents"
 msgstr "Hledat v obsahu"
 
-#: crates/dc-gui/src/function_bar.rs:19
+#: crates/dc-gui/src/function_bar.rs:20
 msgctxt "function key"
 msgid "Preview"
 msgstr "Náhled"
 
-#: crates/dc-gui/src/function_bar.rs:20
+#: crates/dc-gui/src/function_bar.rs:21
 msgctxt "function key"
 msgid "Open"
 msgstr "Otevřít"
 
-#: crates/dc-gui/src/function_bar.rs:21
+#: crates/dc-gui/src/function_bar.rs:22
 msgctxt "function key"
 msgid "Copy"
 msgstr "Kopírovat"
 
-#: crates/dc-gui/src/function_bar.rs:22
+#: crates/dc-gui/src/function_bar.rs:23
 msgctxt "function key"
 msgid "Move"
 msgstr "Přesunout"
 
-#: crates/dc-gui/src/function_bar.rs:23
+#: crates/dc-gui/src/function_bar.rs:24
 msgctxt "function key"
 msgid "Directory"
 msgstr "Nová složka"
 
-#: crates/dc-gui/src/function_bar.rs:24
+#: crates/dc-gui/src/function_bar.rs:25
 msgctxt "function key"
 msgid "Delete"
 msgstr "Smazat"
 
-#: crates/dc-gui/src/function_bar.rs:25
+#: crates/dc-gui/src/function_bar.rs:26
 msgctxt "function key"
 msgid "Panel mode"
 msgstr "Režim panelu"
 
-#: crates/dc-gui/src/function_bar.rs:26
+#: crates/dc-gui/src/function_bar.rs:27
 msgctxt "function key"
 msgid "Exit"
 msgstr "Ukončit"
@@ -1857,11 +1837,121 @@ msgstr "Ukončit"
 msgid "Earlier texts"
 msgstr "Dřívější texty"
 
-#: crates/dc-gui/src/main.rs:108
+#: crates/dc-gui/src/checksum_view.rs:291
+msgid "Checking the checksum..."
+msgstr "Ověřuji kontrolní součet..."
+
+#: crates/dc-gui/src/checksum_view.rs:321
+#, rust-format
+msgid "{done} of {count}"
+msgstr "{done} z {count}"
+
+#: crates/dc-gui/src/checksum_view.rs:348
+#, rust-format
+msgid "{algorithm} checksum of {file}"
+msgstr "Kontrolní součet {algorithm} souboru {file}"
+
+#: crates/dc-gui/src/checksum_view.rs:351
+#, rust-format
+msgid "{algorithm} checksums of {count} file"
+msgid_plural "{algorithm} checksums of {count} files"
+msgstr[0] "Kontrolní součty {algorithm} {count} souboru"
+msgstr[1] "Kontrolní součty {algorithm} {count} souborů"
+msgstr[2] "Kontrolní součty {algorithm} {count} souborů"
+
+#: crates/dc-gui/src/checksum_view.rs:357
+#, rust-format
+msgid "{count} of them is not here"
+msgid_plural "{count} of them are not here"
+msgstr[0] "{count} z nich tu není"
+msgstr[1] "{count} z nich tu nejsou"
+msgstr[2] "{count} z nich tu není"
+
+#: crates/dc-gui/src/checksum_view.rs:379
+msgid "The file cannot be read!"
+msgstr "Soubor nelze přečíst!"
+
+#: crates/dc-gui/src/checksum_view.rs:380
+msgid "The file does NOT match its checksum!"
+msgstr "Soubor NEODPOVÍDÁ kontrolnímu součtu!"
+
+#: crates/dc-gui/src/checksum_view.rs:383
+#, rust-format
+msgid "{count} file does NOT match its checksum!"
+msgid_plural "{count} files do NOT match their checksums!"
+msgstr[0] "{count} soubor NEODPOVÍDÁ kontrolnímu součtu!"
+msgstr[1] "{count} soubory NEODPOVÍDAJÍ kontrolním součtům!"
+msgstr[2] "{count} souborů NEODPOVÍDÁ kontrolním součtům!"
+
+#: crates/dc-gui/src/checksum_view.rs:391
+#, rust-format
+msgid "The other {count} file matches"
+msgid_plural "The other {count} files match"
+msgstr[0] "Zbylý {count} soubor odpovídá"
+msgstr[1] "Zbylé {count} soubory odpovídají"
+msgstr[2] "Zbylých {count} souborů odpovídá"
+
+#: crates/dc-gui/src/checksum_view.rs:400
+msgid "Checked: the file matches its checksum"
+msgstr "Ověřeno: soubor odpovídá kontrolnímu součtu"
+
+#: crates/dc-gui/src/checksum_view.rs:402
+#, rust-format
+msgid "Checked: {count} file matches"
+msgid_plural "Checked: all {count} files match"
+msgstr[0] "Ověřeno: {count} soubor odpovídá"
+msgstr[1] "Ověřeno: všechny {count} soubory odpovídají"
+msgstr[2] "Ověřeno: všech {count} souborů odpovídá"
+
+#: crates/dc-gui/src/checksum_view.rs:410
+msgid "The file it is the checksum of is not here"
+msgid_plural "None of the files it has checksums of is here"
+msgstr[0] "Soubor, ke kterému součet patří, tu není"
+msgstr[1] "Žádný ze souborů se součty tu není"
+msgstr[2] "Žádný ze souborů se součty tu není"
+
+#: crates/dc-gui/src/checksum_view.rs:419
+msgid "Checksum"
+msgstr "Součet"
+
+#: crates/dc-gui/src/checksum_view.rs:422
+msgid "Expected"
+msgstr "Očekávaný"
+
+#: crates/dc-gui/src/checksum_view.rs:423
+msgid "Found"
+msgstr "Spočtený"
+
+#: crates/dc-gui/src/checksum_view.rs:425
+msgid "Reason"
+msgstr "Důvod"
+
+#: crates/dc-gui/src/checksum_view.rs:509
+msgid "matches"
+msgstr "odpovídá"
+
+#: crates/dc-gui/src/checksum_view.rs:510
+msgid "does NOT match"
+msgstr "NEODPOVÍDÁ"
+
+#: crates/dc-gui/src/checksum_view.rs:511
+msgid "not here"
+msgstr "chybí"
+
+#: crates/dc-gui/src/checksum_view.rs:519
+#, rust-format
+msgid ""
+"Expected: {expected}\n"
+"Found: {actual}"
+msgstr ""
+"Očekávaný: {expected}\n"
+"Spočtený: {actual}"
+
+#: crates/dc-gui/src/main.rs:114
 msgid "[PATH] | [LEFT RIGHT]"
 msgstr "[CESTA] | [LEVÁ PRAVÁ]"
 
-#: crates/dc-gui/src/main.rs:110
+#: crates/dc-gui/src/main.rs:116
 msgid ""
 "A path alone is shown in the active panel (the left one at start), two paths "
 "in the left and the right panel."
@@ -1869,23 +1959,23 @@ msgstr ""
 "Samotná cesta se ukáže v aktivním panelu (při startu levém), dvě cesty v "
 "levém a pravém panelu."
 
-#: crates/dc-gui/src/main.rs:112
+#: crates/dc-gui/src/main.rs:118
 msgid "PATH"
 msgstr "CESTA"
 
-#: crates/dc-gui/src/main.rs:114
+#: crates/dc-gui/src/main.rs:120
 msgid "Path for the left panel"
 msgstr "Cesta levého panelu"
 
-#: crates/dc-gui/src/main.rs:115
+#: crates/dc-gui/src/main.rs:121
 msgid "Path for the right panel"
 msgstr "Cesta pravého panelu"
 
-#: crates/dc-gui/src/main.rs:116
+#: crates/dc-gui/src/main.rs:122
 msgid "Active panel: L (left) or R (right)"
 msgstr "Aktivní panel: L (levý) nebo R (pravý)"
 
-#: crates/dc-gui/src/main.rs:131
+#: crates/dc-gui/src/main.rs:137
 #, rust-format
 msgid "Not a local path: {path}"
 msgstr "Není místní cesta: {path}"
@@ -2740,13 +2830,13 @@ msgstr "Stále to zkouším, umístění je zřejmě neaktivní…"
 msgid "It is taking longer than usual…"
 msgstr "Trvá to déle než obvykle…"
 
-#: crates/dc-gui/src/operations.rs:226
+#: crates/dc-gui/src/operations.rs:241
 #, rust-format
 msgctxt "operations row"
 msgid "{number}: {operation} - {percent}"
 msgstr "{number}: {operation} - {percent}"
 
-#: crates/dc-gui/src/operations.rs:232
+#: crates/dc-gui/src/operations.rs:247
 #, rust-format
 msgctxt "operations row"
 msgid ""
@@ -2756,89 +2846,94 @@ msgstr ""
 "{queue} ({count})\n"
 "{operation} - {percent}"
 
-#: crates/dc-gui/src/panel_column.rs:70
+#: crates/dc-gui/src/panel_column.rs:71
 msgid "Search result"
 msgstr "Výsledky hledání"
 
-#: crates/dc-gui/src/panel_column.rs:291
+#: crates/dc-gui/src/panel_column.rs:228
+msgctxt "source bookmark"
+msgid "All"
+msgstr "Všechny"
+
+#: crates/dc-gui/src/panel_column.rs:283
 #, rust-format
 msgid "{path} (encrypted folder {encrypted})"
 msgstr "{path} (šifrovaná složka {encrypted})"
 
-#: crates/dc-gui/src/panel_column.rs:358
+#: crates/dc-gui/src/panel_column.rs:350
 #, rust-format
 msgctxt "drive tooltip"
 msgid "{path} ({type})"
 msgstr "{path} ({type})"
 
-#: crates/dc-gui/src/panel_column.rs:392
+#: crates/dc-gui/src/panel_column.rs:384
 #, rust-format
 msgid "{free} free"
 msgstr "volné místo: {free}"
 
-#: crates/dc-gui/src/panel_column.rs:394
+#: crates/dc-gui/src/panel_column.rs:386
 #, rust-format
 msgid "{free} of {total} free"
 msgstr "volné místo: {free}, celková kapacita: {total}"
 
-#: crates/dc-gui/src/panel_column.rs:424
+#: crates/dc-gui/src/panel_column.rs:416
 msgid "Open drive list"
 msgstr "Otevřít seznam disků"
 
-#: crates/dc-gui/src/panel_column.rs:434
+#: crates/dc-gui/src/panel_column.rs:426
 msgid "Show current directory of the right panel in the left panel"
 msgstr "Zobrazit v levém panelu složku z pravého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:436
+#: crates/dc-gui/src/panel_column.rs:428
 msgid "Show current directory of the left panel in the right panel"
 msgstr "Zobrazit v pravém panelu složku z levého panelu"
 
-#: crates/dc-gui/src/panel_column.rs:439
+#: crates/dc-gui/src/panel_column.rs:431
 msgid "Directory Hotlist"
 msgstr "Oblíbené složky"
 
-#: crates/dc-gui/src/panel_column.rs:440
+#: crates/dc-gui/src/panel_column.rs:432
 msgid "Go to root directory"
 msgstr "Přejít do kořenové složky"
 
-#: crates/dc-gui/src/panel_column.rs:441
+#: crates/dc-gui/src/panel_column.rs:433
 msgid "Go to parent directory"
 msgstr "Přejít do nadřazené složky"
 
-#: crates/dc-gui/src/panel_column.rs:442
+#: crates/dc-gui/src/panel_column.rs:434
 msgid "Go to home directory"
 msgstr "Přejít do domovské složky"
 
-#: crates/dc-gui/src/panel_column.rs:459 crates/dc-gui/src/toolbar.rs:79
+#: crates/dc-gui/src/panel_column.rs:451 crates/dc-gui/src/toolbar.rs:79
 #, rust-format
 msgctxt "tooltip of a disabled button"
 msgid "{hint} - {reason}"
 msgstr "{hint} - {reason}"
 
-#: crates/dc-gui/src/panel_view.rs:43
+#: crates/dc-gui/src/panel_view.rs:44
 msgid "Ext"
 msgstr "Přípona"
 
-#: crates/dc-gui/src/panel_view.rs:46
+#: crates/dc-gui/src/panel_view.rs:47
 msgid "Attr"
 msgstr "Atr."
 
-#: crates/dc-gui/src/panel_view.rs:634
+#: crates/dc-gui/src/panel_view.rs:665
 #, rust-format
 msgid "{name} already exists."
 msgstr "{name} už existuje."
 
-#: crates/dc-gui/src/panel_view.rs:640 crates/dc-ops/src/transfer.rs:850
+#: crates/dc-gui/src/panel_view.rs:671 crates/dc-ops/src/transfer.rs:850
 #, rust-format
 msgid "Cannot rename file {from} to {to}"
 msgstr "Nelze přejmenovat soubor {from} na {to}"
 
-#: crates/dc-gui/src/panel_view.rs:785
+#: crates/dc-gui/src/panel_view.rs:816
 #, rust-format
 msgid "Create ({count}) and go"
 msgstr "Vytvořit ({count}) a přejít"
 
-#: crates/dc-gui/src/panel_view.rs:788
+#: crates/dc-gui/src/panel_view.rs:819
 #, rust-format
 msgid "{count} directory will be created"
 msgid_plural "{count} directories will be created"
@@ -2847,39 +2942,65 @@ msgstr[1] "Vytvoří se {count} složky"
 msgstr[2] "Vytvoří se {count} složek"
 
 #. TRANSLATORS: Pango markup, <s> is struck through; keep the tags.
-#: crates/dc-gui/src/panel_view.rs:795
+#: crates/dc-gui/src/panel_view.rs:826
 #, rust-format
 msgid "<s>Create</s> ({count}) and go"
 msgstr "<s>Vytvořit</s> ({count}) a přejít"
 
-#: crates/dc-gui/src/panel_view.rs:800 crates/dc-gui/src/panel_view.rs:803
+#: crates/dc-gui/src/panel_view.rs:831 crates/dc-gui/src/panel_view.rs:834
 msgid "Go"
 msgstr "Přejít"
 
-#: crates/dc-gui/src/panel_view.rs:1341
+#: crates/dc-gui/src/panel_view.rs:1372
 msgid "To browse an archive inside an archive, copy it out first."
 msgstr "Archiv uvnitř archivu lze procházet až po zkopírování ven."
 
-#: crates/dc-gui/src/panel_view.rs:1345
+#: crates/dc-gui/src/panel_view.rs:1376
 msgid "Reading the archive…"
 msgstr "Načítám archiv…"
 
-#: crates/dc-gui/src/panel_view.rs:2010
+#: crates/dc-gui/src/panel_view.rs:2067
 #, rust-format
 msgid "Search result: {path}"
 msgstr "Výsledky hledání: {path}"
 
-#: crates/dc-gui/src/panel_view.rs:2151
+#: crates/dc-gui/src/panel_view.rs:2255
 #, rust-format
 msgid "(SEARCH: {text})"
 msgstr "(HLEDÁNÍ: {text})"
 
-#: crates/dc-gui/src/panel_view.rs:2622
+#: crates/dc-gui/src/panel_view.rs:2659
+#: crates/dc-gui/src/properties/general.rs:31
+#, rust-format
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{count} soubor"
+msgstr[1] "{count} soubory"
+msgstr[2] "{count} souborů"
+
+#: crates/dc-gui/src/panel_view.rs:2660
+#, rust-format
+msgid "{count} folder"
+msgid_plural "{count} folders"
+msgstr[0] "{count} složka"
+msgstr[1] "{count} složky"
+msgstr[2] "{count} složek"
+
+#: crates/dc-gui/src/panel_view.rs:2663
+#, rust-format
+msgctxt "dragged items"
+msgid "{count} file/folder"
+msgid_plural "{count} files/folders"
+msgstr[0] "{count} soubor/složka"
+msgstr[1] "{count} soubory/složky"
+msgstr[2] "{count} souborů/složek"
+
+#: crates/dc-gui/src/panel_view.rs:2818
 #, rust-format
 msgid "You may not create directories in {path}."
 msgstr "Ve složce {path} nemáte právo vytvářet složky."
 
-#: crates/dc-gui/src/panel_view.rs:2628
+#: crates/dc-gui/src/panel_view.rs:2824
 msgid "Archives can only be browsed so far."
 msgstr "Archivy zatím jde jen procházet."
 
@@ -2887,68 +3008,68 @@ msgstr "Archivy zatím jde jen procházet."
 msgid "Cancel editing, stay here (Esc)"
 msgstr "Zrušit úpravu, zůstat tady (Esc)"
 
-#: crates/dc-gui/src/progress_window.rs:53
+#: crates/dc-gui/src/progress_window.rs:58
 msgid "From:"
 msgstr "Z:"
 
-#: crates/dc-gui/src/progress_window.rs:54
+#: crates/dc-gui/src/progress_window.rs:59
 msgid "To:"
 msgstr "Do:"
 
-#: crates/dc-gui/src/progress_window.rs:63
+#: crates/dc-gui/src/progress_window.rs:69
 msgctxt "button"
 msgid "_To panel"
 msgstr "_Na panel"
 
-#: crates/dc-gui/src/progress_window.rs:65
+#: crates/dc-gui/src/progress_window.rs:71
 msgctxt "button"
 msgid "_View all"
 msgstr "_Zobrazit vše"
 
-#: crates/dc-gui/src/progress_window.rs:217
+#: crates/dc-gui/src/progress_window.rs:255
 #, rust-format
 msgctxt "progress window title"
 msgid "{percent} {operation}"
 msgstr "{percent} {operation}"
 
-#: crates/dc-gui/src/progress_window.rs:218
+#: crates/dc-gui/src/progress_window.rs:256
 #, rust-format
 msgctxt "progress window title"
 msgid "{percent} {operation} - paused"
 msgstr "{percent} {operation} - pozastaveno"
 
-#: crates/dc-gui/src/progress_window.rs:220
+#: crates/dc-gui/src/progress_window.rs:258
 #, rust-format
 msgctxt "progress window title"
 msgid "[{count}] {percent} {operation} - {queue}"
 msgstr "[{count}] {percent} {operation} - {queue}"
 
-#: crates/dc-gui/src/progress_window.rs:223
+#: crates/dc-gui/src/progress_window.rs:261
 #, rust-format
 msgctxt "progress window title"
 msgid "[{count}] {percent} {operation} - {queue} - paused"
 msgstr "[{count}] {percent} {operation} - {queue} - pozastaveno"
 
-#: crates/dc-gui/src/progress_window.rs:243
+#: crates/dc-gui/src/progress_window.rs:281
 msgid "Are you sure that you want to cancel this operation?"
 msgstr "Opravdu chcete tuto operaci zrušit?"
 
-#: crates/dc-gui/src/progress_window.rs:269 crates/dc-gui/src/splitter.rs:209
+#: crates/dc-gui/src/progress_window.rs:307 crates/dc-gui/src/splitter.rs:474
 #, rust-format
 msgid "{percent}%"
 msgstr "{percent} %"
 
-#: crates/dc-gui/src/progress_window.rs:275
+#: crates/dc-gui/src/progress_window.rs:313
 msgctxt "button"
 msgid "_Pause"
 msgstr "_Pozastavit"
 
-#: crates/dc-gui/src/progress_window.rs:312
+#: crates/dc-gui/src/progress_window.rs:330
 #, rust-format
 msgid "Speed {speed}/s, time remaining {time}"
 msgstr "Rychlost {speed}/s, zbývá {time}"
 
-#: crates/dc-gui/src/progress_window.rs:315
+#: crates/dc-gui/src/progress_window.rs:333
 #, rust-format
 msgid "Speed {speed}/s"
 msgstr "Rychlost {speed}/s"
@@ -2995,14 +3116,6 @@ msgstr[2] "{count} bajtů"
 #, rust-format
 msgid "{size} ({bytes} bytes)"
 msgstr "{size} ({bytes} bajtů)"
-
-#: crates/dc-gui/src/properties/general.rs:31
-#, rust-format
-msgid "{count} file"
-msgid_plural "{count} files"
-msgstr[0] "{count} soubor"
-msgstr[1] "{count} soubory"
-msgstr[2] "{count} souborů"
 
 #: crates/dc-gui/src/properties/general.rs:33
 #, rust-format
@@ -3118,7 +3231,8 @@ msgstr "různé složky"
 msgid "Error:"
 msgstr "Chyba:"
 
-#: crates/dc-gui/src/properties/mod.rs:78
+#: crates/dc-gui/src/properties/mod.rs:78 crates/dc-gui/src/space_view.rs:359
+#: crates/dc-gui/src/space_view.rs:594
 #, rust-format
 msgid "{count} item"
 msgid_plural "{count} items"
@@ -3253,51 +3367,77 @@ msgstr "Čas vytvoření a poslední změny metadat vede jádro, nastavit je nej
 msgid "picture of the file"
 msgstr "obrázek souboru"
 
-#: crates/dc-gui/src/quick_view.rs:103
+#: crates/dc-gui/src/quick_view.rs:131
 msgid "Open in application"
 msgstr "Otevřít v aplikaci"
 
-#: crates/dc-gui/src/quick_view.rs:104
+#: crates/dc-gui/src/quick_view.rs:132
 msgid "Close the quick view and open the file in its application"
 msgstr "Zavřít rychlý náhled a otevřít soubor v jeho aplikaci"
 
-#: crates/dc-gui/src/quick_view.rs:200
+#: crates/dc-gui/src/quick_view.rs:262
 msgid "Folder"
 msgstr "Složka"
 
-#: crates/dc-gui/src/quick_view.rs:206
+#: crates/dc-gui/src/quick_view.rs:269
 msgid "Files inside archives cannot be shown yet."
 msgstr "Soubory uvnitř archivů zatím nejde zobrazit."
 
-#: crates/dc-gui/src/quick_view.rs:254
+#: crates/dc-gui/src/quick_view.rs:292
+#, rust-format
+msgid "Checksum file, {size}"
+msgstr "Soubor s kontrolním součtem, {size}"
+
+#: crates/dc-gui/src/quick_view.rs:344
 msgid "SoundFont, a bank of instruments"
 msgstr "SoundFont, banka nástrojů"
 
-#: crates/dc-gui/src/quick_view.rs:259
+#: crates/dc-gui/src/quick_view.rs:349
 #, rust-format
 msgid "{type}, {size}"
 msgstr "{type}, {size}"
 
-#: crates/dc-gui/src/quick_view.rs:270
+#: crates/dc-gui/src/quick_view.rs:360
 #, rust-format
 msgid "{type}, {width} × {height}, {size}"
 msgstr "{type}, {width} × {height}, {size}"
 
-#: crates/dc-gui/src/quick_view.rs:277
+#: crates/dc-gui/src/quick_view.rs:367
 msgid "The image cannot be read."
 msgstr "Obrázek nejde načíst."
 
-#: crates/dc-gui/src/quick_view.rs:352
+#: crates/dc-gui/src/quick_view.rs:442
 msgid "The file name cannot be passed to the viewer."
 msgstr "Název souboru nejde předat prohlížeči."
 
-#: crates/dc-gui/src/quick_view.rs:358
+#: crates/dc-gui/src/quick_view.rs:448
 msgid "Install Neovim (or Vim) to view text files."
 msgstr "Pro prohlížení textových souborů nainstalujte Neovim (nebo Vim)."
 
-#: crates/dc-gui/src/quick_view.rs:374
+#: crates/dc-gui/src/quick_view.rs:464
 msgid "The text viewer ended."
 msgstr "Prohlížeč textu skončil."
+
+#: crates/dc-gui/src/space_view.rs:379
+#, rust-format
+msgid "{size} so far..."
+msgstr "zatím {size}..."
+
+#: crates/dc-gui/src/space_view.rs:431
+#, rust-format
+msgid "Mapping: {count} file, {size}"
+msgid_plural "Mapping: {count} files, {size}"
+msgstr[0] "Mapuji: {count} soubor, {size}"
+msgstr[1] "Mapuji: {count} soubory, {size}"
+msgstr[2] "Mapuji: {count} souborů, {size}"
+
+#: crates/dc-gui/src/space_view.rs:737
+#, rust-format
+msgid "{count} small item"
+msgid_plural "{count} small items"
+msgstr[0] "{count} malá položka"
+msgstr[1] "{count} malé položky"
+msgstr[2] "{count} malých položek"
 
 #: crates/dc-gui/src/texts.rs:10
 msgid "Not implemented yet"
@@ -3410,7 +3550,7 @@ msgctxt "tooltip with shortcut"
 msgid "{hint} ({shortcut})"
 msgstr "{hint} ({shortcut})"
 
-#: crates/dc-gui/src/window.rs:128
+#: crates/dc-gui/src/window.rs:125
 #, rust-format
 msgid "Cannot read the settings, the defaults are used: {path}"
 msgstr "Nastavení nelze načíst, platí výchozí: {path}"
@@ -3465,15 +3605,43 @@ msgstr "\"{path}\" nelze přesunout do koše! Smazat přímo?"
 msgid "Deleting"
 msgstr "Mazání"
 
-#: crates/dc-ops/src/extract.rs:58
-msgid "Extracting"
-msgstr "Rozbalování"
+#: crates/dc-ops/src/download.rs:81 crates/dc-ops/src/download.rs:116
+#, rust-format
+msgid "Cannot write file {path}"
+msgstr "Soubor {path} nelze zapsat"
 
-#: crates/dc-ops/src/extract.rs:66 crates/dc-ops/src/transfer.rs:726
-#: crates/dc-vfs/src/lib.rs:104
+#: crates/dc-ops/src/download.rs:95
+#, rust-format
+msgid "Cannot download {url}"
+msgstr "{url} nelze stáhnout"
+
+#: crates/dc-ops/src/download.rs:101
+#, rust-format
+msgid "The server sent a web page instead of the picture {url}"
+msgstr "Server místo obrázku {url} poslal webovou stránku"
+
+#: crates/dc-ops/src/download.rs:127
+msgid "Saving"
+msgstr "Ukládání"
+
+#: crates/dc-ops/src/download.rs:128
+msgid "Downloading"
+msgstr "Stahování"
+
+#: crates/dc-ops/src/download.rs:136 crates/dc-ops/src/extract.rs:66
+#: crates/dc-ops/src/transfer.rs:726 crates/dc-vfs/src/lib.rs:104
 #, rust-format
 msgid "Can not create directory {path}!"
 msgstr "Složku {path} nelze vytvořit!"
+
+#: crates/dc-ops/src/download.rs:322
+msgctxt "file name"
+msgid "download"
+msgstr "stažený"
+
+#: crates/dc-ops/src/extract.rs:58
+msgid "Extracting"
+msgstr "Rozbalování"
 
 #: crates/dc-ops/src/manager.rs:25
 msgid "Out of queue"
@@ -3751,139 +3919,3 @@ msgstr "Nelze přečíst archiv {path}"
 #, rust-format
 msgid "Cannot change {path}, archives are read-only for now"
 msgstr "Nelze změnit {path}, archivy jsou zatím jen pro čtení"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "Checking the checksum..."
-msgstr "Ověřuji kontrolní součet..."
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid "{algorithm} checksum of {file}"
-msgstr "Kontrolní součet {algorithm} souboru {file}"
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid "{algorithm} checksums of {count} file"
-msgid_plural "{algorithm} checksums of {count} files"
-msgstr[0] "Kontrolní součty {algorithm} {count} souboru"
-msgstr[1] "Kontrolní součty {algorithm} {count} souborů"
-msgstr[2] "Kontrolní součty {algorithm} {count} souborů"
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid "{count} of them is not here"
-msgid_plural "{count} of them are not here"
-msgstr[0] "{count} z nich tu není"
-msgstr[1] "{count} z nich tu nejsou"
-msgstr[2] "{count} z nich tu není"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "The file cannot be read!"
-msgstr "Soubor nelze přečíst!"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "The file does NOT match its checksum!"
-msgstr "Soubor NEODPOVÍDÁ kontrolnímu součtu!"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "Reason"
-msgstr "Důvod"
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid "{count} file does NOT match its checksum!"
-msgid_plural "{count} files do NOT match their checksums!"
-msgstr[0] "{count} soubor NEODPOVÍDÁ kontrolnímu součtu!"
-msgstr[1] "{count} soubory NEODPOVÍDAJÍ kontrolním součtům!"
-msgstr[2] "{count} souborů NEODPOVÍDÁ kontrolním součtům!"
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid "{done} of {count}"
-msgstr "{done} z {count}"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "Checksum"
-msgstr "Součet"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "Expected"
-msgstr "Očekávaný"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "Found"
-msgstr "Spočtený"
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid ""
-"Expected: {expected}\n"
-"Found: {actual}"
-msgstr ""
-"Očekávaný: {expected}\n"
-"Spočtený: {actual}"
-
-#: crates/dc-gui/src/space_view.rs
-#, rust-format
-msgid "Mapping: {count} file, {size}"
-msgid_plural "Mapping: {count} files, {size}"
-msgstr[0] "Mapuji: {count} soubor, {size}"
-msgstr[1] "Mapuji: {count} soubory, {size}"
-msgstr[2] "Mapuji: {count} souborů, {size}"
-
-#: crates/dc-gui/src/space_view.rs
-#, rust-format
-msgid "{size} so far..."
-msgstr "zatím {size}..."
-
-#: crates/dc-gui/src/space_view.rs
-#, rust-format
-msgid "{count} small item"
-msgid_plural "{count} small items"
-msgstr[0] "{count} malá položka"
-msgstr[1] "{count} malé položky"
-msgstr[2] "{count} malých položek"
-
-#: crates/dc-gui/src/quick_view.rs
-#, rust-format
-msgid "Checksum file, {size}"
-msgstr "Soubor s kontrolním součtem, {size}"
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid "The other {count} file matches"
-msgid_plural "The other {count} files match"
-msgstr[0] "Zbylý {count} soubor odpovídá"
-msgstr[1] "Zbylé {count} soubory odpovídají"
-msgstr[2] "Zbylých {count} souborů odpovídá"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "Checked: the file matches its checksum"
-msgstr "Ověřeno: soubor odpovídá kontrolnímu součtu"
-
-#: crates/dc-gui/src/checksum_view.rs
-#, rust-format
-msgid "Checked: {count} file matches"
-msgid_plural "Checked: all {count} files match"
-msgstr[0] "Ověřeno: {count} soubor odpovídá"
-msgstr[1] "Ověřeno: všechny {count} soubory odpovídají"
-msgstr[2] "Ověřeno: všech {count} souborů odpovídá"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "The file it is the checksum of is not here"
-msgid_plural "None of the files it has checksums of is here"
-msgstr[0] "Soubor, ke kterému součet patří, tu není"
-msgstr[1] "Žádný ze souborů se součty tu není"
-msgstr[2] "Žádný ze souborů se součty tu není"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "matches"
-msgstr "odpovídá"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "does NOT match"
-msgstr "NEODPOVÍDÁ"
-
-#: crates/dc-gui/src/checksum_view.rs
-msgid "not here"
-msgstr "chybí"

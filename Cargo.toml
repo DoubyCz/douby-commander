@@ -41,6 +41,9 @@ rustix = { version = "1.1.5", features = ["fs"] }
 compress-tools = { version = "0.16.1", default-features = false }
 # Find and replace with regular expressions in the multi-rename tool.
 regex = "1.13.1"
+# Downloading what a web browser drops as an address, through the system's
+# libcurl (its own TLS, nothing built from source).
+curl = { version = "0.4.51", default-features = false }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 # Only moving to trash is used, listing and restoring (which need chrono) are not.

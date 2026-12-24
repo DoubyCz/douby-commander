@@ -13,6 +13,7 @@ mod file_icon;
 mod file_row;
 mod function_bar;
 mod history_entry;
+mod incoming;
 mod keys;
 mod launch;
 mod menu;

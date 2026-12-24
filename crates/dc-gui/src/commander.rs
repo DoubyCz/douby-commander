@@ -16,7 +16,7 @@ use dc_core::startup::{self, Side, Startup};
 use dc_core::stored_settings::StoredSettingsError;
 use dc_i18n::{fill, gettext, ngettext, plural_count};
 use dc_ops::{
-    DeleteMode, DeleteOperation, Destination, ExtractOperation, QueueId, SetAttributesOperation, TransferMode, TransferOperation,
+    DeleteMode, DeleteOperation, Destination, DownloadOperation, ExtractOperation, QueueId, SetAttributesOperation, TransferMode, TransferOperation,
     TransferOptions,
 };
 use dc_vfs::{FileSource, LocalFs};
@@ -27,6 +27,7 @@ use crate::addons::{AddonsUi, Strip};
 use crate::copy_dialog;
 use crate::find_files::{self, FindWindow};
 use crate::function_bar::{FunctionBar, Held};
+use crate::incoming::Incoming;
 use crate::launch::{self, LaunchError};
 use crate::operations::{OperationsUi, QueueMemory};
 use crate::panel_view::{DropMode, PanelView, ViewMode, not_in_archives};
@@ -928,11 +929,27 @@ impl Commander {
         self.confirm_transfer(&panel, transfer);
     }
 
+    /// Dropped on the panel of `side`, into `dir`: files as
+    /// [`Self::drop_files`], what a web browser hands over saved or
+    /// downloaded at once, as an operation with its progress window.
+    pub fn drop_incoming(self: &Rc<Self>, side: usize, incoming: Incoming, dir: &Path, mode: DropMode, at: gdk::Rectangle) {
+        match incoming {
+            Incoming::Files(paths) => self.drop_files(side, paths, dir, mode, at),
+            Incoming::Download { source, name } => {
+                self.set_active(side);
+                let destination = Destination { dir: dir.to_owned(), mask: None };
+                let operation = Box::new(DownloadOperation::new(source, name, destination, TransferOptions::default()));
+                let key = self.hold_key(Command::Copy);
+                self.operations.start(operation, QueueId::Free, QueueMemory::Transfer, key);
+            }
+        }
+    }
+
     /// Files dropped on the panel of `side` (drag and drop), into `dir`:
     /// a menu at `at` asks whether to copy or move, then it starts, no
     /// dialog; with Shift held moving starts right away. Items dragged
     /// from a panel are unmarked once on their way, as F5 does.
-    pub fn drop_files(self: &Rc<Self>, side: usize, paths: Vec<PathBuf>, dir: &Path, mode: DropMode, at: gdk::Rectangle) {
+    fn drop_files(self: &Rc<Self>, side: usize, paths: Vec<PathBuf>, dir: &Path, mode: DropMode, at: gdk::Rectangle) {
         // Known now: the drag is over once the menu shows.
         let source = self.panels.iter().find(|panel| panel.is_dragging()).cloned();
         match mode {

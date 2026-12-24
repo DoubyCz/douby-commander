@@ -20,10 +20,11 @@ use dc_i18n::{fill, gettext, pgettext};
 use dc_core::source_bookmarks::{Bookmark, BookmarksError, SourceBookmarks, Target};
 use dc_vfs::mounts::{self, DriveKind, MountPoint};
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib};
+use gtk::glib;
 
 use crate::commander::Commander;
 use crate::dialogs;
+use crate::incoming;
 use crate::opener::{Link, Opener};
 use crate::panel_view;
 use crate::source_bookmarks::BookmarksFile;
@@ -45,9 +46,9 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], book
     column.append(&files);
 
     let dropping = Rc::downgrade(commander);
-    panel.connect_dropped(move |files, dir, mode, at| {
+    panel.connect_dropped(move |incoming, dir, mode, at| {
         if let Some(commander) = dropping.upgrade() {
-            commander.drop_files(side, files, &dir, mode, at);
+            commander.drop_incoming(side, incoming, &dir, mode, at);
         }
     });
     column.add_controller(panel_drop_target(commander, side, &column));
@@ -72,45 +73,32 @@ pub fn build(commander: &Rc<Commander>, side: usize, drives: &[MountPoint], book
     column
 }
 
-/// Files dropped anywhere on the column of a panel, but a directory row
-/// (that one takes them itself): into the directory the panel shows. Not
-/// into an archive or a list of items found.
-fn panel_drop_target(commander: &Rc<Commander>, side: usize, column: &gtk::Box) -> gtk::DropTarget {
-    let target = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY | gdk::DragAction::MOVE);
+/// Dropped anywhere on the column of a panel, but a directory row (that
+/// one takes it itself): into the directory the panel shows. Not into an
+/// archive or a list of items found.
+fn panel_drop_target(commander: &Rc<Commander>, side: usize, column: &gtk::Box) -> gtk::DropTargetAsync {
     let accepting = Rc::downgrade(commander);
-    target.connect_accept(move |_, drop| {
-        let Some(commander) = accepting.upgrade() else { return false };
+    let dir = move || {
+        let commander = accepting.upgrade()?;
         let panel = &commander.panels()[side];
-        !panel.in_archive() && !panel.is_found() && !panel_view::pointless_drop(drop, &panel.path())
-    });
+        (!panel.in_archive() && !panel.is_found()).then(|| panel.path())
+    };
     let highlighted = column.downgrade();
-    target.connect_enter(move |target, _, _| {
+    let highlight = move |on: bool| {
         if let Some(column) = highlighted.upgrade() {
-            column.add_css_class("dc-drop-panel");
+            if on {
+                column.add_css_class("dc-drop-panel");
+            } else {
+                column.remove_css_class("dc-drop-panel");
+            }
         }
-        panel_view::drop_action(target)
-    });
-    target.connect_motion(|target, _, _| panel_view::drop_action(target));
-    let highlighted = column.downgrade();
-    target.connect_leave(move |_| {
-        if let Some(column) = highlighted.upgrade() {
-            column.remove_css_class("dc-drop-panel");
-        }
-    });
+    };
     let dropping = Rc::downgrade(commander);
-    target.connect_drop(move |target, value, x, y| {
-        let (Some(commander), Ok(files)) = (dropping.upgrade(), value.get::<gdk::FileList>()) else { return false };
-        let paths: Vec<PathBuf> = files.files().iter().filter_map(gio::prelude::FileExt::path).collect();
-        if paths.is_empty() {
-            return false;
-        }
-        let panel = &commander.panels()[side];
-        let dir = panel.path();
-        let at = panel_view::menu_point(panel, target.widget(), x, y);
-        commander.drop_files(side, paths, &dir, panel_view::drop_mode(target), at);
-        true
-    });
-    target
+    incoming::drop_target(dir, highlight, move |incoming, dir, mode, target, x, y| {
+        let Some(commander) = dropping.upgrade() else { return };
+        let at = panel_view::menu_point(&commander.panels()[side], target.widget(), x, y);
+        commander.drop_incoming(side, incoming, &dir, mode, at);
+    })
 }
 
 /// The bar of drives, after the source bookmarks (`source-bookmarks.toml`),

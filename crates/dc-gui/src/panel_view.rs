@@ -27,6 +27,7 @@ use gtk::{gdk, gio, glib};
 use jiff::tz::TimeZone;
 
 use crate::dialogs;
+use crate::incoming::{self, Incoming};
 use crate::file_icon::{FileIcon, file_icon, link_emblem};
 use crate::file_row::{FileRow, Glow, RowTexts, glow_columns};
 use crate::settings::IconStyle;
@@ -158,10 +159,10 @@ const GLOW_TICK: Duration = Duration::from_millis(250);
 /// a whole, without lighting anything (a sea of lights says nothing).
 const MANY_CHANGES: usize = 200;
 
-/// Files dropped on the panel, the directory they go into, what the keys
+/// What is dropped on the panel, the directory it goes into, what the keys
 /// held asked for, and where it fell in [`PanelView::menu_parent`] (for
 /// the menu of [`DropMode::Ask`]).
-pub type Dropped = dyn Fn(Vec<PathBuf>, PathBuf, DropMode, gdk::Rectangle);
+pub type Dropped = dyn Fn(Incoming, PathBuf, DropMode, gdk::Rectangle);
 
 /// A right click: on the item under the cursor (`true`, the cursor moved
 /// there) or beside the items (`false`), at this place of
@@ -2148,15 +2149,15 @@ impl PanelView {
         self.drag_allowed.borrow().as_ref().is_none_or(|allowed| allowed())
     }
 
-    /// `callback` takes the files dropped on a directory of the panel.
-    pub fn connect_dropped(&self, callback: impl Fn(Vec<PathBuf>, PathBuf, DropMode, gdk::Rectangle) + 'static) {
+    /// `callback` takes what is dropped on a directory of the panel.
+    pub fn connect_dropped(&self, callback: impl Fn(Incoming, PathBuf, DropMode, gdk::Rectangle) + 'static) {
         *self.dropped.borrow_mut() = Some(Rc::new(callback));
     }
 
-    fn files_dropped(&self, files: Vec<PathBuf>, dir: PathBuf, mode: DropMode, at: gdk::Rectangle) {
+    fn incoming_dropped(&self, incoming: Incoming, dir: PathBuf, mode: DropMode, at: gdk::Rectangle) {
         let dropped = self.dropped.borrow().clone();
         if let Some(dropped) = dropped {
-            dropped(files, dir, mode, at);
+            dropped(incoming, dir, mode, at);
         }
     }
 
@@ -2707,38 +2708,24 @@ fn add_drag_and_drop(view: &Weak<PanelView>, list_item: &gtk::ListItem, child: &
     });
     child.add_controller(drag);
 
-    let target = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY | gdk::DragAction::MOVE);
     let (target_view, item) = (view.clone(), list_item.downgrade());
-    let dir_of: Rc<dyn Fn() -> Option<(Rc<PanelView>, PathBuf)>> = Rc::new(move || {
-        let view = target_view.upgrade()?;
-        let dir = view.drop_dir(index_of(&item)?)?;
-        Some((view, dir))
-    });
-    let accept_dir = Rc::clone(&dir_of);
-    target.connect_accept(move |_, drop| accept_dir().is_some_and(|(_, dir)| !pointless_drop(drop, &dir)));
+    let dir = move || target_view.upgrade()?.drop_dir(index_of(&item)?);
     let cell = child.downgrade();
-    target.connect_enter(move |target, _, _| {
+    let highlight = move |on: bool| {
         if let Some(cell) = cell.upgrade() {
-            cell.add_css_class("dc-drop-target");
+            if on {
+                cell.add_css_class("dc-drop-target");
+            } else {
+                cell.remove_css_class("dc-drop-target");
+            }
         }
-        drop_action(target)
-    });
-    target.connect_motion(|target, _, _| drop_action(target));
-    let cell = child.downgrade();
-    target.connect_leave(move |_| {
-        if let Some(cell) = cell.upgrade() {
-            cell.remove_css_class("dc-drop-target");
+    };
+    let dropped_view = view.clone();
+    let target = incoming::drop_target(dir, highlight, move |incoming, dir, mode, target, x, y| {
+        if let Some(view) = dropped_view.upgrade() {
+            let at = menu_point(&view, target.widget(), x, y);
+            view.incoming_dropped(incoming, dir, mode, at);
         }
-    });
-    target.connect_drop(move |target, value, x, y| {
-        let (Some((view, dir)), Ok(files)) = (dir_of(), value.get::<gdk::FileList>()) else { return false };
-        let paths: Vec<PathBuf> = files.files().iter().filter_map(gio::prelude::FileExt::path).collect();
-        if paths.is_empty() {
-            return false;
-        }
-        let at = menu_point(&view, target.widget(), x, y);
-        view.files_dropped(paths, dir, drop_mode(target), at);
-        true
     });
     child.add_controller(target);
 }
@@ -2769,19 +2756,27 @@ pub enum DropMode {
 }
 
 /// The mode of the drop going on over `target`, see [`DropMode`].
-pub fn drop_mode(target: &gtk::DropTarget) -> DropMode {
+pub fn drop_mode(target: &gtk::DropTargetAsync, drop: &gdk::Drop) -> DropMode {
     let shift = target.current_event_state().contains(gdk::ModifierType::SHIFT_MASK);
     // Never offered as the preferred action (see `drop_action`): moving
     // here is the desktop's choice. Only in a drag of another application:
     // in our own the keys are seen, and GTK gives MOVE without any.
-    let desktop_moves =
-        target.current_drop().is_some_and(|drop| drop.drag().is_none() && drop.actions() == gdk::DragAction::MOVE);
+    let desktop_moves = drop.drag().is_none() && drop.actions() == gdk::DragAction::MOVE;
     if shift || desktop_moves { DropMode::Move } else { DropMode::Ask }
 }
 
-/// The action the cursor shows over `target`: moving with Shift.
-pub fn drop_action(target: &gtk::DropTarget) -> gdk::DragAction {
-    if drop_mode(target) == DropMode::Move { gdk::DragAction::MOVE } else { gdk::DragAction::COPY }
+/// The action the cursor shows over `target`: moving with Shift; always
+/// one the source allows.
+pub fn drop_action(target: &gtk::DropTargetAsync, drop: &gdk::Drop) -> gdk::DragAction {
+    let wanted = if drop_mode(target, drop) == DropMode::Move { gdk::DragAction::MOVE } else { gdk::DragAction::COPY };
+    let actions = drop.actions();
+    if actions.contains(wanted) {
+        wanted
+    } else if actions.contains(gdk::DragAction::COPY) {
+        gdk::DragAction::COPY
+    } else {
+        actions & gdk::DragAction::MOVE
+    }
 }
 
 /// A point of `widget` in [`PanelView::menu_parent`] of `view`, for a
